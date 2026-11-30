@@ -123,6 +123,13 @@ log "jbt-${instance} – Configure PHP to use jbt-proxy"
 # The PHP calendar extension is required for languages that do not use the Gregorian calendar.
 # see https://github.com/joomla/joomla-cms/issues/46922
 #
+# Debian 11 bullseye (used by php:7.4 and php:8.0 images) has reached its end of life and
+# was moved to archive.debian.org, deb.debian.org answers package downloads with 404.
+if docker exec "jbt-${instance}" grep -q 'VERSION_CODENAME=bullseye' /etc/os-release; then
+  log "jbt-${instance} – Debian bullseye is EOL, switching APT sources to archive.debian.org"
+  docker exec "jbt-${instance}" bash -c 'sed -i "s|deb.debian.org|archive.debian.org|g" /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true'
+fi
+
 log "jbt-${instance} – Installing packages"
 docker exec "jbt-${instance}" bash -c 'apt-get update && apt-get install -y \
   libpng-dev \
