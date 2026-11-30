@@ -151,10 +151,10 @@ database="test_joomla_${instance}"
 if [ "${dbhost}" = "jbt-pg" ]; then
   db_container="${dbhost}"
   log "jbt-${instance} – Drop PostgreSQL database ${database} if exists"
-  docker exec -it "${db_container}" psql -U postgres -c "DROP DATABASE IF EXISTS ${database};"
+  docker exec "${db_container}" psql -U postgres -c "DROP DATABASE IF EXISTS ${database};"
 
   log "jbt-${instance} – Creating a new PostgreSQL database ${database}"
-  docker exec -it "${db_container}" psql -U postgres -c "CREATE DATABASE ${database};"
+  docker exec "${db_container}" psql -U postgres -c "CREATE DATABASE ${database};"
 
   # Using the same database prefix as configured in configuration.php
   log "jbt-${instance} – Importing PostgreSQL database dump"
@@ -165,10 +165,10 @@ else
   db_container="${dbhost}"
 
   log "jbt-${instance} – Drop ${db_container} database ${database} if exists"
-  docker exec -it "${db_container}" bash -c "mysql -u root -proot -e 'DROP DATABASE IF EXISTS ${database}';"
+  docker exec "${db_container}" bash -c "mysql -u root -proot -e 'DROP DATABASE IF EXISTS ${database}';"
 
   log "jbt-${instance} – Creating a new ${dbtype} database ${database}"
-  docker exec -it "${db_container}" bash -c "mysql -u root -proot -e 'CREATE DATABASE ${database}'"
+  docker exec "${db_container}" bash -c "mysql -u root -proot -e 'CREATE DATABASE ${database}'"
 
   # Using the same database prefix as configured in configuration.php
   log "jbt-${instance} – Importing ${dbtype} database dump"
