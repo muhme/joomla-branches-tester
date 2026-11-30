@@ -318,6 +318,27 @@ else
   log "jbt-${instance} – Git set no-push for cloned joomla-cms repository"
   docker exec "jbt-${instance}" sh -c "git remote set-url origin --push no-push"
 
+  # Some Joomla releases eg. 6.1.4 use a pre-release framework package in composer.lock file.
+  # Use the meanwhile released framework package instead to make the installation work.
+  lock_file="joomla-${instance}/composer.lock"
+  if [ -f "${lock_file}" ]; then
+    awk '
+      /"name": "joomla\// { pkg = $0; sub(/.*"joomla\//, "", pkg); sub(/".*/, "", pkg) }
+      pkg != "" {
+        out = ""; line = $0
+        while (match(line, "joomla-framework/[A-Za-z0-9_.-]+-" pkg "[./\"]")) {
+          out = out substr(line, 1, RSTART - 1) "joomla-framework/" pkg substr(line, RSTART + RLENGTH - 1, 1)
+          line = substr(line, RSTART + RLENGTH)
+        }
+        $0 = out line
+      }
+      { print }' "${lock_file}" > "${JBT_TMP_FILE}"
+    if ! cmp -s "${lock_file}" "${JBT_TMP_FILE}"; then
+      log "jbt-${instance} – Replacing pre-release framework repository in composer.lock"
+      cp "${JBT_TMP_FILE}" "${lock_file}"
+    fi
+  fi
+
   # Running composer install even if we are not initial - just in case.
   if [ -f "joomla-${instance}/composer.json" ]; then
     log "jbt-${instance} – Running composer install"
