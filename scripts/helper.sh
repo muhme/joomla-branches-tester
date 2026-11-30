@@ -548,6 +548,46 @@ function configureJoomlaDebugAndLog() {
   # in over one million log entries respective nearly 300 MB log file size.
   # log "jbt-${instance} – Configure Joomla with 'Debug System', 'Log Almost Everything' and 'Log Deprecated API'"
   # -e 's/\$log_deprecated = .*/\$log_deprecated = 1;/' \
+
+  applyDebugPluginWorkaround "${instance}"
+}
+
+# Workaround for Joomla 6.1+ issue https://github.com/joomla/joomla-cms/issues/47596
+#
+# With PHP 8.4+ the 'System - Debug' plugin is a lazy proxy. If 'onAfterDisconnect' is the first event
+# (e.g. session regeneration on login with database session handler), it removes the database query monitor
+# before the first property access runs the constructor, which then captures null. Results in CRITICAL log
+# entry "QueryCollector::__construct(): Argument #2 ($queryMonitor) must be of type DebugMonitor, null given".
+# We insert one marked line to access a property before the monitor is removed.
+# The line is reverted before 'git pull' and PR merges to keep the Git working tree clean for Git.
+#
+JBT_DEBUG_PLUGIN_MARKER="// JBT workaround joomla/joomla-cms#47596"
+
+function applyDebugPluginWorkaround() {
+  local instance="$1"
+  local file="joomla-${instance}/plugins/system/debug/src/Extension/Debug.php"
+  local provider="joomla-${instance}/plugins/system/debug/services/provider.php"
+
+  # Only needed for the lazy proxy plugin (Joomla 6.1+), not yet applied, and old code still present
+  if [ ! -f "${file}" ] || ! grep -q 'lazy(Debug::class' "${provider}" 2>/dev/null ||
+     grep -qF "${JBT_DEBUG_PLUGIN_MARKER}" "${file}" ||
+     ! grep -q '^        \$db->setMonitor(null);$' "${file}"; then
+    return 0
+  fi
+  warning "jbt-${instance} – Applying workaround for Debug plugin issue joomla/joomla-cms#47596"
+  awk -v marker="${JBT_DEBUG_PLUGIN_MARKER}" '
+    /^        \$db->setMonitor\(null\);$/ { print "        $this->queryMonitor; " marker }
+    { print }' "${file}" > "${JBT_TMP_FILE}" && cp "${JBT_TMP_FILE}" "${file}"
+}
+
+function revertDebugPluginWorkaround() {
+  local instance="$1"
+  local file="joomla-${instance}/plugins/system/debug/src/Extension/Debug.php"
+
+  if [ -f "${file}" ] && grep -qF "${JBT_DEBUG_PLUGIN_MARKER}" "${file}"; then
+    warning "jbt-${instance} – Reverting workaround for Debug plugin issue joomla/joomla-cms#47596"
+    grep -vF "${JBT_DEBUG_PLUGIN_MARKER}" "${file}" > "${JBT_TMP_FILE}" && cp "${JBT_TMP_FILE}" "${file}"
+  fi
 }
 
 # Deletes a service entry in a Docker compose file.

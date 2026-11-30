@@ -114,6 +114,7 @@ fi
 
 # Patching Joomla instance
 for instance in "${instancesToPatch[@]}"; do
+  revertDebugPluginWorkaround "${instance}"
   for patch in "${patches[@]}"; do
     repo="${patch%-*}" # 'joomla-cms', 'database' or 'joomla-cypress'
     patch_number="${patch##*-}" # e.g. 43968, 31 or 33
@@ -194,4 +195,5 @@ for instance in "${instancesToPatch[@]}"; do
       continue
     fi
   done
+  applyDebugPluginWorkaround "${instance}"
 done

@@ -66,6 +66,7 @@ for instance in "${instancesToPull[@]}"; do
     log "jbt-${instance} – Local Git clone for branch ${branch} is up to date"
   else
     log "jbt-${instance} – Running git pull"
+    revertDebugPluginWorkaround "${instance}"
     cp "joomla-${instance}/package-lock.json" "${JBT_TMP_FILE}"
     docker exec "jbt-${instance}" sh -c "git pull"
     log "jbt-${instance} – Running composer install, just in case"
@@ -76,6 +77,7 @@ for instance in "${instancesToPull[@]}"; do
       log "jbt-${instance} – Changes detected in file 'package-lock.json', running npm ci"
       docker exec "jbt-${instance}" sh -c "npm ci"
     fi
+    applyDebugPluginWorkaround "${instance}"
     # Don't use ((successful++)) as it returns 1 and the script fails with -e on Windows WSL Ubuntu
     pulled=$((pulled + 1))
   fi
