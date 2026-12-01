@@ -86,6 +86,8 @@ fi
 
 log "jbt-${instance} – Exporting files from ${joomla_dir} to ${name}.zip"
 zip_abs="$(pwd)/${name}.zip"
-( cd "${joomla_dir}" && zip -qr "${zip_abs}" . ) || ( cd "${joomla_dir}" && sudo zip -qr "${zip_abs}" . )
+# -y stores symbolic links as links, e.g. node_modules/.bin/cypress -> ../cypress/bin/cypress,
+#    otherwise the copied scripts fail after import with "Cannot find module '../dist/cli'"
+( cd "${joomla_dir}" && zip -qry "${zip_abs}" . ) || ( cd "${joomla_dir}" && sudo zip -qry "${zip_abs}" . )
 
 log "jbt-${instance} – Exported ${name}.sql ($(du -h "${name}.sql" | cut -f1)) and ${name}.zip ($(du -h "${name}.zip" | cut -f1))"
