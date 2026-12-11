@@ -81,7 +81,7 @@ declare -r \
 # Valid PHP versions.
 # (not 5.6 - 7.3 as there are problems and for lowest supported Joomla 3.9.0 there is PHP 7.4 available and working)
 declare -ar \
-  JBT_VALID_PHP_VERSIONS=("php7.4" "php8.0" "php8.1" "php8.2" "php8.3" "php8.4" "php8.5" "highest")
+  JBT_VALID_PHP_VERSIONS=("php7.4" "php8.0" "php8.1" "php8.2" "php8.3" "php8.4" "php8.5" "php8.6" "highest")
 
 # The highest PHP version usable for Joomla major-minor version (the two arrays correspond via the index).
 # If a new Joomla version is created and not existing in this list, default is used in dockerImageName().

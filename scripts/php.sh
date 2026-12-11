@@ -4,6 +4,7 @@
 #   scripts/php php8.1
 #   scripts/php 51 php8.2
 #   scripts/php 52 53 php8.3
+#   scripts/php 63 70 php8.6
 #
 # Distributed under the GNU General Public License version 2 or later
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors

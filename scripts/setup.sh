@@ -169,16 +169,42 @@ docker exec "jbt-${instance}" bash -c 'apt-get update && apt-get install -y \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*'
 
+# Install a PECL extension with 'pecl install'.
+# Starting with PHP 8.6 the Docker images no longer contain 'pecl', then the extension is compiled from Git repository.
+#   e.g. installPeclExtension redis https://github.com/phpredis/phpredis
+#
+function installPeclExtension() {
+  local name="$1" repository="$2"
+
+  if docker exec "jbt-${instance}" bash -c 'command -v pecl >/dev/null'; then
+    docker exec "jbt-${instance}" bash -c "pecl install ${name}"
+  else
+    log "jbt-${instance} – Compiling PHP extension ${name} from ${repository}"
+    docker exec "jbt-${instance}" bash -c '
+      set -eux
+      apt-get update
+      apt-get install -y --no-install-recommends git ${PHPIZE_DEPS}
+      rm -rf "/usr/src/$1"
+      git clone --depth=1 "$2" "/usr/src/$1"
+      cd "/usr/src/$1"
+      phpize
+      ./configure
+      make -j"$(nproc)"
+      make install' _ "${name}" "${repository}"
+  fi
+}
+
 if ((instance != 310 && instance >= 40)); then
   # redis is a PECL extension and not available via docker-php-ext-install, needed for scripts/redis.
   log "jbt-${instance} – Installing Redis PHP extension"
-  docker exec "jbt-${instance}" bash -c 'pecl install redis && docker-php-ext-enable redis'
+  installPeclExtension redis https://github.com/phpredis/phpredis
+  docker exec "jbt-${instance}" bash -c 'docker-php-ext-enable redis'
   # Memcached
   log "jbt-${instance} – Installing Memcached PHP extension"
   docker exec "jbt-${instance}" bash -c 'apt-get update \
-    && apt-get install -y zlib1g-dev libmemcached-dev \
-    && pecl install memcached \
-    && docker-php-ext-enable memcached'
+    && apt-get install -y zlib1g-dev libmemcached-dev'
+  installPeclExtension memcached https://github.com/php-memcached-dev/php-memcached
+  docker exec "jbt-${instance}" bash -c 'docker-php-ext-enable memcached'
 fi
 # gh only to use it for applying GitHub PRs manually
 log "jbt-${instance} – Installing gh command"
@@ -244,22 +270,7 @@ if [ "$(printf '%s\n' "8.0.0" "${php_version}" | sort -V | head -n1)" = "8.0.0" 
   docker exec "jbt-${instance}" bash -c "cp /usr/local/etc/php/php.ini-development /usr/local/etc/php/php.ini"
   log "jbt-${instance} – Preparing a parallel installation with Xdebug"
   docker exec "jbt-${instance}" bash -c 'cp -r /usr/local /usr/local-without-xdebug'
-  # TODO: 21 Nov 2025 to be deleted once pecl/xdebug supports PHP 8.5
-  if [[ ${php_version} == 8.5.* ]]; then
-    # 'pecl install xdebug' requires PHP (version >= 8.0.0, version <= 8.4.99), we have to compile by own
-    docker exec "jbt-${instance}" bash -c '
-      set -eux
-      apt-get update
-      apt-get install -y --no-install-recommends git ${PHPIZE_DEPS}
-      git clone --depth=1 https://github.com/xdebug/xdebug.git /usr/src/xdebug
-      cd /usr/src/xdebug
-      phpize
-      ./configure --enable-xdebug
-      make -j"$(nproc)"
-      make install'
-  else
-    docker exec "jbt-${instance}" bash -c 'pecl install xdebug'
-  fi
+  installPeclExtension xdebug https://github.com/xdebug/xdebug
   docker exec "jbt-${instance}" bash -c 'docker-php-ext-enable xdebug'
   xdebug_path=$(docker exec "jbt-${instance}" bash -c 'find /usr/local/lib/php/extensions/ -name "xdebug.so" | head -n 1')
   # As port number for 3.10 use 7910

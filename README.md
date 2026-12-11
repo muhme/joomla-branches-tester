@@ -30,7 +30,7 @@ Within [Docker](https://www.docker.com/) container environment you are able to:
 * Apply pull requests (PR) from Git repositories `joomla-cms`, `joomla-cypress` and `joomla-framework/database`.
 * Switching between 10 database variants (MySQL, MariaDB, or PostgreSQL and the two database drivers:
   MySQLi or PHP Data Objects and the option to use Unix sockets, instead of TCP host).
-* Switching between PHP versions (PHP 7.4 ... 8.5).
+* Switching between PHP versions (PHP 7.4 ... 8.6).
 * Installing Joomla from a cloned `joomla-cms` Git repository.
 * Import from any Joomla instance with a ZIP package and an SQL dump.
 * Export a JBT Joomla instance to save your configuration and time.
@@ -812,7 +812,7 @@ docker exec -it jbt-mysql bash -c "mysql --socket=/var/run/mysqld/mysqld.sock -u
 
 ### Switch PHP Version
 
-You can choose the PHP version from 7.4 to 8.5 and you should choose a PHP version supported by your Joomla version.
+You can choose the PHP version from 7.4 to 8.6 and you should choose a PHP version supported by your Joomla version.
 You can use `highest` PHP version available for a Joomla version. For example PHP 8.4 for Joomla 5.3.
 To check which PHP versions are available use `help` argument:
 ```
