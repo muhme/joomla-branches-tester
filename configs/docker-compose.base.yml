@@ -4,7 +4,8 @@
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
 # https://github.com/muhme/joomla-branches-tester
 
-# Defining 10.0.0.0/8 for IPv4 subnet to keep addresses simple and easy to remember. Same goes for fd00::/8 in IPv6.
+# Defining 10.0.0.0/8 for IPv4 subnet to keep addresses simple and easy to remember. Same goes for fd00::/64 in IPv6.
+# Not using fd00::/8, as it overlaps with the internal IPv6 network of Docker Desktop, e.g. fdc4:f303:9324::/48.
 # Using hardcoded IP addresses since Docker assigns them randomly. Fixed IPs make documenting tests easier.
 # Predefining IPv6 addresses for easier configuration. They are only used if IPv6 is enabled.
 #
@@ -18,7 +19,7 @@ networks:
       config:
         - subnet: "10.0.0.0/8"
           gateway: "10.0.0.1"
-        - subnet: "fd00::/8"
+        - subnet: "fd00::/64"
 
 services:
 

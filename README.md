@@ -1031,7 +1031,7 @@ scripts/memcached on
 
 JBT uses IPv4 and IPv6 dual-stack networking.
 IPv4 addresses are fixed from the predefined private, non-routable subnet `10.0.0.0/8`.
-IPv6 addresses are fixed from the predefined private, non-routable subnet `fd00::/8`.
+IPv6 addresses are fixed from the predefined private, non-routable subnet `fd00::/64`.
 
 You can use the IPv6 address (instead of the hostname) to open the PostgreSQL interactive terminal:
 ```
