@@ -72,7 +72,6 @@ On macOS and Ubuntu, the native Cypress GUI can also be used.
 
 Everything is fully scripted and can be easily parameterised for maximum flexibility.
 The `/scripts` folder contains the core JBT functionality.
-Make sure your current working directory is always the `joomla-branches-tester` directory when running JBT scripts.
 
 :point_right: For the complete list of all scripts see [scripts/README.md](scripts/README.md).
 

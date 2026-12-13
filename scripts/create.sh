@@ -10,7 +10,8 @@
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
 # https://github.com/muhme/joomla-branches-tester
 
-if [[ $(dirname "$0") != "scripts" || ! -f "scripts/helper.sh" ]]; then
+# Change into the JBT directory, as all paths are relative to it. This allows calls from any directory.
+if ! CDPATH='' cd "$(dirname "$0")/.." || [[ ! -f "scripts/helper.sh" ]]; then
   echo "Please run me as 'scripts/create'. Thank you for your cooperation! :)"
   exit 1
 fi

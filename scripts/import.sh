@@ -9,7 +9,11 @@
 
 set -Eeuo pipefail
 
-if [[ $(dirname "$0") != "scripts" || ! -f "scripts/helper.sh" ]]; then
+# Relative file name arguments are given from the caller's directory
+caller_dir="$(pwd)"
+
+# Change into the JBT directory, as all paths are relative to it. This allows calls from any directory.
+if ! CDPATH='' cd "$(dirname "$0")/.." || [[ ! -f "scripts/helper.sh" ]]; then
   echo "Please run me as 'scripts/import'. Thank you for your cooperation! :)"
   exit 1
 fi
@@ -93,6 +97,14 @@ if [ -z "${database_dump}" ]; then
   exit 1
 fi
 
+# Convert relative file names to absolute ones, as we are running in the JBT directory.
+if [[ "${zip_archive}" != /* ]]; then
+  zip_archive="${caller_dir}/${zip_archive}"
+fi
+if [[ "${database_dump}" != /* ]]; then
+  database_dump="${caller_dir}/${database_dump}"
+fi
+
 version_file_in_zip=$(unzip -Z1 "${zip_archive}" | grep -E '(^|/)libraries/src/Version.php$' | head -n 1 || true)
 
 if [ -z "${version_file_in_zip}" ]; then
@@ -137,9 +149,7 @@ log "jbt-${instance} – Clean up files"
 rm -rf "joomla-${instance}"/* "joomla-${instance}"/.??* || sudo rm -rf "joomla-${instance}"/* "joomla-${instance}"/.??*
 
 log "jbt-${instance} – Extracting files"
-# Relative ZIP file name must be made absolute as unzip runs in the instance directory
-zip_archive_abs="$(cd "$(dirname "${zip_archive}")" && pwd)/$(basename "${zip_archive}")"
-( cd "joomla-${instance}" ; unzip -q "${zip_archive_abs}" )
+( cd "joomla-${instance}" ; unzip -q "${zip_archive}" )
 
 log "jbt-${instance} – Changing ownership to 'www-data' for all files and directories"
 # The ‘configuration.php’ file must be writable; otherwise, changing the ownership within the container may fail

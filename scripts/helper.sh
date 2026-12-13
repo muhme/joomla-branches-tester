@@ -11,6 +11,9 @@ if [[ "${BASH_SOURCE[0]}" = "${0}" ]]; then
     exit 1
 fi
 
+# All relative 'cd' calls in the scripts are relative to the JBT directory
+unset CDPATH
+
 # Record the start time in seconds since 1.1.1970
 start_time=$(date +%s)
 
@@ -995,10 +998,10 @@ trap theEnd EXIT
 log ">>>" "'$0${*:+ $*}' started"
 
 # Instance is JBT version < 2.0.0 created and we are not running 'scripts/clean'?
-if [ -f "docker-compose.yml" ] && [ "$0" != "scripts/clean.sh" ] && grep -q "jbt_cypress" "docker-compose.yml"; then
+if [ -f "docker-compose.yml" ] && [ "$(basename "$0")" != "clean.sh" ] && grep -q "jbt_cypress" "docker-compose.yml"; then
     error "Installation < 2.0.0 found, hostnames changed. You need first to run 'scripts/create'."
     # Give only warning, don't stop as we may running 'scripts/create'
-elif find . -maxdepth 1 -type d -name "branch_*" | grep -q . && [ "$0" != "scripts/clean.sh" ]; then
+elif find . -maxdepth 1 -type d -name "branch_*" | grep -q . && [ "$(basename "$0")" != "clean.sh" ]; then
     # Instance is JBT version < 2.0.8. created and we are not running 'scripts/clean'
     error "Installation < 2.0.8 found, branch directory names changed. You need first to run 'scripts/create'."
     # Give only warning, don't stop as we may running 'scripts/create'

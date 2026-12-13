@@ -6,7 +6,8 @@
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
 # https://github.com/muhme/joomla-branches-tester
 
-if [[ $(dirname "$0") != "scripts" || ! -f "scripts/helper.sh" ]]; then
+# Change into the JBT directory, as all paths are relative to it. This allows calls from any directory.
+if ! CDPATH='' cd "$(dirname "$0")/.." || [[ ! -f "scripts/helper.sh" ]]; then
   echo "Please run me as 'scripts/check'. Thank you for your cooperation! :)"
   exit 1
 fi
@@ -36,10 +37,9 @@ while [ $# -ge 1 ]; do
   elif [ "$1" = "scripts" ]; then
     scripts=true
     shift # Argument is eaten as to show only the start and stop messages.
-  elif [ -f "logs/$1" ] || [ -f "$1" ]; then
+  elif [ -f "logs/$(basename "$1")" ]; then
     # Ensure file name only, relative and absolute file names are working.
-    file=$(basename "$1")
-    file="logs/${file}"
+    file="logs/$(basename "$1")"
     shift # Argument is eaten as log file name.
   else
     source scripts/helper.sh

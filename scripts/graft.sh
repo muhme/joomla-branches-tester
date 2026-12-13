@@ -9,7 +9,11 @@
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
 # https://github.com/muhme/joomla-branches-tester
 
-if [[ $(dirname "$0") != "scripts" || ! -f "scripts/helper.sh" ]]; then
+# Relative file name arguments are given from the caller's directory
+caller_dir="$(pwd)"
+
+# Change into the JBT directory, as all paths are relative to it. This allows calls from any directory.
+if ! CDPATH='' cd "$(dirname "$0")/.." || [[ ! -f "scripts/helper.sh" ]]; then
   echo "Please run me as 'scripts/graft'. Thank you for your cooperation! :)"
   exit 1
 fi
@@ -62,10 +66,10 @@ if [ -z "${package}" ]; then
   exit 1
 fi
 
-# Convert relative path to absolute path if necessary, as we need to change the working directory. 
+# Convert relative path to absolute path if necessary, as we are running in the JBT directory and change it later.
 if [[ "${package}" != /* ]]; then
-    # It's a relative path.
-    package="$(pwd)/${package}"
+    # It's a relative path from the caller's directory.
+    package="${caller_dir}/${package}"
 fi
 if [ ! -f "${package}" ]; then
     error "Given '${package}' package is not a file. Please check."
