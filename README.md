@@ -432,6 +432,7 @@ Installing the Joomla Branches Tester on Ubuntu with a user that is able to run 
 
 The Joomla version installed in the web server container is configured with the following settings:
 
+- The `joomla-cms` Git repository is a shallow clone (`--depth 1`) for speed.
 - Joomla Super User *ci-admin* and the password *joomla-17082005*
   (which includes Joomla!’s initial release date, its birthday) originate from the Continuous Integration (CI) Joomla System Tests.
 - Used language Pack is English (United Kingdom) (`en-GB`).
