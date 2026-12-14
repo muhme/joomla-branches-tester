@@ -119,6 +119,9 @@ overallSuccessful=0
 
 for instance in "${instancesToTest[@]}"; do
 
+  # Joomla major and minor version number for version-dependent decisions, e.g. 54 for b54
+  major_minor=$(instanceMajorMinor "${instance}")
+
   failed=0
   skipped=0
   successful=0
@@ -126,7 +129,7 @@ for instance in "${instancesToTest[@]}"; do
   for actualTest in "${testsToRun[@]}"; do
 
     if [ "${actualTest}" = "php-cs-fixer" ]; then
-      if ((instance == 310 || instance < 44)); then
+      if ((major_minor == 310 || major_minor < 44)); then
         # In Finder.php line 592: The "/var/www/html/installation" directory does not exist.
         log "jbt-${instance} < 44 Skipping PHP Coding Standards Fixer – php-cs-fixer"
         skipped=$((skipped + 1))
@@ -164,7 +167,7 @@ for instance in "${instancesToTest[@]}"; do
     fi
 
     if [ "${actualTest}" = "phpcs" ]; then
-      if ((instance == 310 || instance < 42)); then
+      if ((major_minor == 310 || major_minor < 42)); then
         # ERROR: the "ruleset.xml" coding standard is not installed.
         log "jbt-${instance} < 42 Skipping PHP Coding Sniffer – phpcs"
         skipped=$((skipped + 1))
@@ -237,7 +240,7 @@ for instance in "${instancesToTest[@]}"; do
     # TODO phan
 
     if [ "${actualTest}" = "unit" ]; then
-      if ((instance == 310 || instance < 42)); then
+      if ((major_minor == 310 || major_minor < 42)); then
         # No tests executed! /  PHP Fatal error:  Uncaught Error: Call to undefined function
         log "jbt-${instance} < 42 Skipping PHP Testsuite Unit – unit"
         skipped=$((skipped + 1))
@@ -275,8 +278,8 @@ for instance in "${instancesToTest[@]}"; do
 
     for lint in "css" "js" "testjs"; do
       if [ "$actualTest" = "lint:${lint}" ]; then
-        if [[ "${instance}" -eq 310 || "${instance}" -lt 40 ||
-              ("${actualTest}" == "lint:testjs" && "${instance}" -lt 44) ]]; then
+        if [[ "${major_minor}" -eq 310 || "${major_minor}" -lt 40 ||
+              ("${actualTest}" == "lint:testjs" && "${major_minor}" -lt 44) ]]; then
           # No such file '/var/www/html/package.json' / Missing script: "lint:testjs"
           log "jbt-${instance} < 40 Skipping ${lint} Linter – lint:${lint}"
           skipped=$((skipped + 1))
@@ -300,7 +303,7 @@ for instance in "${instancesToTest[@]}"; do
     if [[ "${actualTest}" =~ ^(system|joomla-cypress)$ ]]; then
 
       # We start System Tests with 4.4, as there are no Cypress system tests before 4.3 and the rudimentary tests fail in 4.3.
-      if [ "${actualTest}" = "system" ] && ((instance == 310 || instance < 44)); then
+      if [ "${actualTest}" = "system" ] && ((major_minor == 310 || major_minor < 44)); then
         warning "jbt-${instance} < 44 Skipping Cypress ${actualTest} tests"
         skipped=$((skipped + 1))
         overallSkipped=$((overallSkipped + 1))

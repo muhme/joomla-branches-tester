@@ -144,6 +144,8 @@ failed=0
 skipped=0
 successful=0
 for instance in "${instancesToInstall[@]}"; do
+  # Joomla major and minor version number for version-dependent decisions, e.g. 54 for b54
+  major_minor=$(instanceMajorMinor "${instance}")
 
   if ! ${install}; then
     # Uninstall Patch Tester
@@ -165,7 +167,7 @@ for instance in "${instancesToInstall[@]}"; do
   fi
 
   # Install Patch Tester
-  if (( instance == 310 || instance < 50 )); then
+  if (( major_minor == 310 || major_minor < 50 )); then
     warning "jbt-${instance} – Joomla >= 5 needed, skip the installation of Patch Tester"
     skipped=$((skipped + 1))
     continue

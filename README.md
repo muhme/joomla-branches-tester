@@ -118,9 +118,35 @@ Otherwise, the highest available patch version matching the major and minor will
 There is one exception, for `50` the patch version `5.0.2` is used, because with `5.0.3` the `npm ci` fails due to
 missing `maximebf/debugbar` package.
 Once the Joomla instances are created, all other scripts refer to them using just the major and minor version (e.g.
-`310` for `3.10.12`), as for each major and minor version number only one Joomla web server container exists. For
-example, an instance created from the Git tag `3.10.12` will run as `jbt-310`, and you can continue to refer to it
-simply as `310`.
+`310` for `3.10.12`). For example, an instance created from the Git tag `3.10.12` will run as `jbt-310`,
+and you can continue to refer to it simply as `310`.
+
+#### Additional Instances
+
+Up to three instances of the same major and minor version can run in parallel,
+e.g. to compare a `5.4-dev` instance with an applied PR against an unchanged one,
+or to run the patch versions `5.4.6`, `5.4.7` and `5.4.8` side by side.
+The first instance is named as usual, e.g. `54`. For the second and third instance,
+prefix the version with `b` or `c`, e.g. `b54` or `c5.4.0-rc1`:
+
+```
+scripts/create 54 b54                 # Two 5.4-dev instances
+scripts/create 5.4.6 b5.4.7 c5.4.8    # Three patch versions
+scripts/create recreate b5.4.0-rc1    # Add an instance or replace it
+```
+
+All other scripts then refer to the additional instances as `b54` and `c54`, e.g. `scripts/patchtester b54` or
+`scripts/test b54 system`. They run as Docker containers `jbt-b54` and `jbt-c54` in the directories `joomla-b54` and
+`joomla-c54`, using the databases `test_joomla_b54` and `test_joomla_c54`.
+The ports and IP addresses are derived from the first instance:
+
+|Instance|HTTP|HTTPS|Xdebug|IPv4|IPv6|
+|--------|----|-----|------|----|----|
+|`54`|7054|7154|7954|10.0.0.54|fd00::54|
+|`b54`|7254|7354|7854|10.1.0.54|fd00::1:54|
+|`c54`|7454|7554|7754|10.2.0.54|fd00::2:54|
+
+:point_right: There are no additional instances for Joomla 3.10, as its port numbers would collide.
 
 <details>
   <summary>See the detailed list of Docker containers.</summary>
@@ -147,6 +173,8 @@ The abbreviation `jbt` stands for Joomla Branches Tester.
 |jbt-310| 10.0.3.10<br />fd00::310 | **[7310](http://host.docker.internal:7310/administrator)**<br />**[7410](https://host.docker.internal:7410/administrator)** | /joomla-310 | Web Server Joomla e.g. tag 3.10.12<br />user ci-admin / joomla-17082005 |
 | ... | | | | |
 |jbt-54| 10.0.0.54<br />fd00::54 | **[7054](http://host.docker.internal:7054/administrator)**<br />**[7154](https://host.docker.internal:7154/administrator)** | /joomla-54 | Web Server Joomla e.g. 5.4-dev<br />user ci-admin / joomla-17082005 |
+|jbt-b54| 10.1.0.54<br />fd00::1:54 | **[7254](http://host.docker.internal:7254/administrator)**<br />**[7354](https://host.docker.internal:7354/administrator)** | /joomla-b54 | Optional second Web Server Joomla 5.4, e.g. 5.4-dev<br />user ci-admin / joomla-17082005 |
+|jbt-c54| 10.2.0.54<br />fd00::2:54 | **[7454](http://host.docker.internal:7454/administrator)**<br />**[7554](https://host.docker.internal:7554/administrator)** | /joomla-c54 | Optional third Web Server Joomla 5.4, e.g. 5.4.8<br />user ci-admin / joomla-17082005 |
 | ... | | | | |
 |jbt-70| 10.0.0.70<br />fd00::70 | **[7070](http://host.docker.internal:7070/administrator)**<br />**[7170](https://host.docker.internal:7170/administrator)** | /joomla-70 | Web Server Joomla e.g. 7.0-dev<br />user ci-admin / joomla-17082005 |
 
@@ -831,7 +859,7 @@ scripts/php 54 60 php8.5
 ### Exporting a Joomla Instance
 
 Do you want to take the data of a JBT Joomla instance with you, or hand it over for analysis?
-Export it, the opposite of the import, with the Joomla version number as argument:
+Export it, the opposite of the import, with the Joomla instance as argument, e.g. `54` or `b54`:
 
 ```
 scripts/export 54
@@ -854,6 +882,14 @@ scripts/import site.sql site.zip
 The Joomla version and database variant (MySQL, MariaDB or PostgreSQL) are detected automatically.
 If a container for the detected Joomla major and minor version already exists,
 it will be overwritten. Otherwise a new container will be created.
+
+To import into an [additional instance](#additional-instances), give the instance as argument:
+
+```
+scripts/import b54 exports/54-initial.sql exports/54-initial.zip
+```
+
+The Cypress configuration files from a JBT export are adapted to the target instance (base URL, database name and paths).
 
 After the import, you can use most JBT features, for example:
 
@@ -971,6 +1007,7 @@ scripts/xdebug off
 ```
 
 Enabling Xdebug requires at least PHP 8.0. Used ports are 79xx, for the given example 7953 and for Joomla version 3.10 using port 7910.
+[Additional instances](#additional-instances) use 78xx for `b` and 77xx for `c`, e.g. 7853 for `b53`.
 
 ### Redis Cache
 
@@ -1427,12 +1464,8 @@ After that, you'll need to reinstall the Joomla Patch Tester using `scripts/patc
 * The different Joomla versions exist in parallel, but the test runs sequentially, as there is the one Cypress container used.
 * Database server versions cannot be changed.
 * Dual stack IPv6 networking is used only within Docker.
-* The predefined port range run from 7000 to 7961. If another service is already using this range, it may cause a conflict. → [#3](https://github.com/muhme/joomla-branches-tester/issues/3)
+* The predefined port range run from 7000 to 7999. If another service is already using this range, it may cause a conflict. → [#3](https://github.com/muhme/joomla-branches-tester/issues/3)
 * Usable Joomla Git tags start with `3.9.0` (for earlier versions `apt-get update` does not work so easily).
-* For each Joomla major and minor version (e.g. 5.4, 6.3), only one Docker container is possible.
-  This means you can run containers for versions such as 54 for Joomla 5.4 and 70 for Joomla 7.0,
-  but you cannot have multiple containers for different patch versions like 5.4.0 and 5.4.5 running in parallel.
-  → [#25](https://github.com/muhme/joomla-branches-tester/issues/25)
 * Tests `phan` and `integration` are not implemented yet. → [#4](https://github.com/muhme/joomla-branches-tester/issues/4)
 
 ## More Information

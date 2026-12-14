@@ -240,50 +240,175 @@ declare -a \
     fi
   done
 
-# List installed Joomla versions from 'joomla-*' directories.
-# Returns space separated sorted string, e.g. "39 310 40 41 42 43 44 51 52 53 60"
+# Joomla instance names.
+#
+# Each Joomla web server instance is named after its Joomla major and minor version, e.g. '54' or '310'.
+# Additional instances of the same major and minor version have a slot letter as prefix, e.g. 'b54' and 'c54'.
+# The instance name is used for the 'joomla-<instance>' directory, the 'jbt-<instance>' Docker container
+# and the 'test_joomla_<instance>' database. Port numbers and IP addresses are derived from the instance name:
+#
+#   instance  HTTP  HTTPS  Xdebug  IPv4       IPv6
+#   54        7054  7154   7954    10.0.0.54  fd00::54
+#   b54       7254  7354   7854    10.1.0.54  fd00::1:54
+#   c54       7454  7554   7754    10.2.0.54  fd00::2:54
+#   310       7310  7410   7910    10.0.3.10  fd00::310
+#
+# There are no additional instances for Joomla 3.10, as its port numbers would collide.
+#
+# Slot letters for the instance name prefix, the index is the slot number (slot 0 is the first instance without prefix).
+declare -ar \
+  JBT_INSTANCE_SLOTS=("" "b" "c")
+# Bracket expression of the slot letters for regular expressions, e.g. "[bc]".
+JBT_INSTANCE_SLOT_LETTERS="[$(printf '%s' "${JBT_INSTANCE_SLOTS[@]}")]"
+declare -r JBT_INSTANCE_SLOT_LETTERS
+
+# Returns the slot number of an instance name or a version with slot prefix.
+# e.g. instanceSlot "54" -> 0
+# e.g. instanceSlot "b54" -> 1
+# e.g. instanceSlot "c5.4.0-rc1" -> 2
+#
+function instanceSlot() {
+  local slot
+
+  for ((slot = 1; slot < ${#JBT_INSTANCE_SLOTS[@]}; slot++)); do
+    if [[ "$1" == "${JBT_INSTANCE_SLOTS[slot]}"[0-9]* ]]; then
+      echo "${slot}"
+      return
+    fi
+  done
+  echo 0
+}
+
+# Returns the instance name or version without slot prefix.
+# e.g. withoutSlot "b54" -> "54"
+# e.g. withoutSlot "b5.4.0-rc1" -> "5.4.0-rc1"
+# e.g. withoutSlot "5.4-dev" -> "5.4-dev"
+#
+function withoutSlot() {
+  if [ "$(instanceSlot "$1")" -gt 0 ]; then
+    echo "${1:1}"
+  else
+    echo "$1"
+  fi
+}
+
+# Returns the Joomla major and minor number of an instance name or version, without slot prefix.
+# To be used for all version-dependent decisions, e.g. ((major_minor >= 44)).
+# e.g. instanceMajorMinor "b54" -> "54"
+# e.g. instanceMajorMinor "c5.4.0-rc1" -> "54"
+# e.g. instanceMajorMinor "310" -> "310"
+#
+function instanceMajorMinor() {
+  getMajorMinor "$(withoutSlot "$1")"
+}
+
+# Returns the HTTP port number of an instance.
+# e.g. instanceHttpPort "54" -> 7054
+# e.g. instanceHttpPort "b54" -> 7254
+# e.g. instanceHttpPort "310" -> 7310
+#
+function instanceHttpPort() {
+  local slot major_minor
+  slot=$(instanceSlot "$1")
+  major_minor=$(instanceMajorMinor "$1")
+  echo $((7000 + 200 * slot + 10#${major_minor}))
+}
+
+# Returns the HTTPS port number of an instance, always HTTP port + 100.
+# e.g. instanceHttpsPort "54" -> 7154
+# e.g. instanceHttpsPort "b54" -> 7354
+#
+function instanceHttpsPort() {
+  echo $(($(instanceHttpPort "$1") + 100))
+}
+
+# Returns the Xdebug client port number of an instance, the IDE is listening on it on the Docker host.
+# e.g. instanceXdebugPort "54" -> 7954
+# e.g. instanceXdebugPort "b54" -> 7854
+# e.g. instanceXdebugPort "310" -> 7910
+#
+function instanceXdebugPort() {
+  local slot major_minor
+  slot=$(instanceSlot "$1")
+  major_minor=$(instanceMajorMinor "$1")
+  echo $((7900 - 100 * slot + 10#${major_minor: -2}))
+}
+
+# Returns the IPv4 address of an instance in the jbt-network.
+# e.g. instanceIPv4 "54" -> 10.0.0.54
+# e.g. instanceIPv4 "b54" -> 10.1.0.54
+# e.g. instanceIPv4 "310" -> 10.0.3.10
+#
+function instanceIPv4() {
+  local slot padded
+  slot=$(instanceSlot "$1")
+  padded=$(instanceMajorMinor "$1")
+  [[ ${#padded} -eq 2 ]] && padded="0${padded}"
+  echo "10.${slot}.${padded:0:1}.${padded: -2}"
+}
+
+# Returns the IPv6 address of an instance in the jbt-network, using decimal digits, even if the hex value differs.
+# e.g. instanceIPv6 "54" -> fd00::54
+# e.g. instanceIPv6 "b54" -> fd00::1:54
+# e.g. instanceIPv6 "310" -> fd00::310
+#
+function instanceIPv6() {
+  local slot major_minor
+  slot=$(instanceSlot "$1")
+  major_minor=$(instanceMajorMinor "$1")
+  if [ "${slot}" -eq 0 ]; then
+    echo "fd00::${major_minor}"
+  else
+    echo "fd00::${slot}:${major_minor}"
+  fi
+}
+
+# List installed Joomla instances from 'joomla-*' directories.
+# Returns space separated string, sorted by major and minor version and then by slot,
+# e.g. "39 310 40 41 42 43 44 51 52 53 54 b54 c54 60"
 #
 getAllInstalledInstances() {
-  local instance instances=() sorted_instances=() final_instances=()
+  local dir instance major_minor lines=()
+
   # Loop over directories that match the pattern joomla-*
   for dir in joomla-*; do
-      # Check if it's a directory and extract the version part
-      if [[ -d "${dir}" ]]; then
-          instance="${dir#joomla-}"
-          # e.g."39" -> "309"
-          [[ ${#instance} -eq 2 ]] && instance="${instance:0:1}0${instance:1:1}"
-          instances+=("${instance}")
-      fi
+    instance="${dir#joomla-}"
+    # Only instance directories, e.g. not 'joomla-54-TMP' while grafting
+    if [[ -d "${dir}" && "${instance}" =~ ^${JBT_INSTANCE_SLOT_LETTERS}?[0-9]+$ ]]; then
+      major_minor=$(instanceMajorMinor "${instance}")
+      # Sort key e.g. "39" -> "309" to sort before "310"
+      [[ ${#major_minor} -eq 2 ]] && major_minor="${major_minor:0:1}0${major_minor:1:1}"
+      lines+=("${major_minor} $(instanceSlot "${instance}") ${instance}")
+    fi
   done
 
-  # Sort the instances, e.g. 309 310 400 ...
-  # shellcheck disable=SC2162,SC2068
-  read -a sorted_instances <<< "$(printf '%s\n' ${instances[@]} | sort -k1,1n -k2,2n | tr '\n' ' ')"
-
-  # Remove the centre inserted zero
-  # shellcheck disable=SC2068 # Intentionally using individual array elements
-  for instance in ${sorted_instances[@]}; do
-      # Check if the instance has three digits with '0' as the middle digit
-      if [[ ${instance} == ?0? ]]; then
-          final_instances+=("${instance:0:1}${instance:2:1}")
-      else
-          final_instances+=("${instance}")
-      fi
-  done
-
-  echo "${final_instances[*]}"
+  if [ ${#lines[@]} -gt 0 ]; then
+    printf '%s\n' "${lines[@]}" | sort -k1,1n -k2,2n | awk '{print $3}' | paste -sd ' ' -
+  fi
 }
 
 # Check if the given argument is a Joomla used branch, tag version or valid major minor.
 # e.g. isValidVersion "310" -> 0
 # e.g. isValidVersion "44" -> 0
 # e.g. isValidVersion "5.2-0-alpha3" -> 0
+# e.g. isValidVersion "b54" -> 0
+# e.g. isValidVersion "c5.4.0-rc1" -> 0
+# e.g. isValidVersion "b310" -> 1
 #
 function isValidVersion() {
   local version="$1" fullVersion branch versions=()
 
   if [ -z "$1" ]; then
     return 1 # Not a valid version
+  fi
+
+  # Additional instance with slot prefix? e.g. "b54" or "b5.4.0-rc1"
+  if [ "$(instanceSlot "${version}")" -gt 0 ]; then
+    version=$(withoutSlot "${version}")
+    # There are no additional instances for Joomla 3.10, as its port numbers would collide.
+    if [ "$(instanceMajorMinor "${version}")" = "310" ]; then
+      return 1 # Not a valid version
+    fi
   fi
 
   # shellcheck disable=SC2178,2006 # There are no spaces in branches, not doing sub-shell with $() to have global array set
@@ -314,7 +439,7 @@ function isValidVersion() {
   done
 
   # Already installed? e.g. 4.3.0 as joomla-43
-  if [ -d "joomla-${version}" ]; then
+  if [ -d "joomla-$1" ]; then
     return 0 # success
   fi
 
@@ -345,12 +470,20 @@ function isValidPHP() {
 #   "52"           -> "5.2.6"
 #   "310"          -> "3.10.12"
 #   "60"           -> "6.0-dev"
+#   "b54"          -> "b5.4-dev"
 #
 function fullName() {
-  local name="$1" tag full_name branch
+  local name="$1" tag full_name branch slot
 
   if [[ -z "${name}" ]]; then
     error "fullName(): missing version"
+    return
+  fi
+
+  # Additional instance with slot prefix, keep the prefix, e.g. "b54" -> "b5.4-dev"
+  slot=$(instanceSlot "${name}")
+  if [ "${slot}" -gt 0 ]; then
+    echo "${JBT_INSTANCE_SLOTS[slot]}$(fullName "$(withoutSlot "${name}")")"
     return
   fi
 
@@ -387,23 +520,19 @@ function fullName() {
   echo "${name}"
 }
 
-# Returns major and minor number from version, used as instance label.
+# Returns major and minor number from version, used as instance name, keeping an optional slot prefix.
+# An instance name is returned unchanged.
 # e.g. getMajorMinor "5.2.0-beta3" -> '52'
-# e.g. getMajorMinor "4.4" "pad" -> '044'
-# e.g. getMajorMinor "3.10" "pad" -> '310'
+# e.g. getMajorMinor "3.10.12" -> '310'
+# e.g. getMajorMinor "b5.4.0-rc1" -> 'b54'
+# e.g. getMajorMinor "b54" -> 'b54'
 #
 function getMajorMinor() {
   if [[ -z "$1" ]]; then
     error "getMajorMinor(): missing version"
     return 1
   else
-    major_minor=$(echo "${1}" | sed -E 's/^([0-9]+)\.([0-9]+).*/\1\2/')
-    # Add leading zero if only two digits and the second argument is "pad"
-    if [[ "${#major_minor}" -eq 2 && "$2" == "pad" ]]; then
-      echo "0${major_minor}"
-    else
-      echo "${major_minor}"
-    fi
+    echo "${1}" | sed -E "s/^(${JBT_INSTANCE_SLOT_LETTERS}?)([0-9]+)\.([0-9]+).*/\1\2\3/"
   fi
 }
 
@@ -624,42 +753,34 @@ deleteService() {
 }
 
 # Append a web server entry to Docker compose file, if not already existing
-# 1st argument is e.g. "5.2-dev" or "4.4.1-alpha4"
+# 1st argument is e.g. "5.2-dev", "4.4.1-alpha4", "b5.4.8" or an instance name like "b54"
 # 2nd argument is PHP version, e.g. "php8.5" or "highest"
 # 3rd argument is Docker compose file name
 #
 function appendWebServer() {
-  local version="$1" php_version="$2" file="$3" instance https_port_digits din padded
+  local version="$1" php_version="$2" file="$3" instance din
   instance=$(getMajorMinor "${version}")
-  https_port_digits=$(( instance + 100 ))
   din=$(dockerImageName "${version}" "${php_version}")
-  padded=$(getMajorMinor "${version}" "pad")
 
-  if grep -q "^  jbt-${instance}" "${file}"; then
+  # With colon, as 'jbt-54' is also the beginning of e.g. 'jbt-540'
+  if grep -q "^  jbt-${instance}:" "${file}"; then
     log "jbt-${instance} – An entry already exists in Docker compose; leave it unmodified"
   else
-    # Add Joomla web server entry.
-    # - UUU - HTTPS port number last three digits
-    # - VVV - IPv4 address fourth octed
-    # - WWW - IPv4 address third octed
-    # - XXX - IPv6 address last hextet, Docker image jbt-number and joomla-number directory name
-    # - YYY - Docker image name
-    # - ZZZ - HTTP port number last three digits
-    #   e.g. 5.2.9   -> 152 for UUU, 52 for VVV, 0 for WWW,  52 for XXX, 052 for ZZZ and 5 for YYY
-    #   e.g. 3.10.12 -> 410 for UUU, 10 for VVV, 3 for WWW, 310 for XXX, 310 for ZZZ and 3 for YYY
+    # Add Joomla web server entry, e.g. for b54 with HTTP port 7254, HTTPS port 7354,
+    # IPv4 address 10.1.0.54 and IPv6 address fd00::1:54
     log "jbt-${instance} – Adding a Docker compose entry using the '${din}' image"
     sed -e '/^#/d' \
-        -e "s/UUU/${https_port_digits}/" \
-        -e "s/VVV/${padded: -2}/" \
-        -e "s/WWW/${padded:0:1}/" \
-        -e "s/XXX/${instance}/" \
-        -e "s/YYY/${din}/" \
-        -e "s/ZZZ/${padded}/" 'configs/docker-compose.joomla.yml' >> "${file}"
+        -e "s/JBT_INSTANCE/${instance}/g" \
+        -e "s/JBT_IMAGE/${din}/g" \
+        -e "s/JBT_HTTP_PORT/$(instanceHttpPort "${instance}")/g" \
+        -e "s/JBT_HTTPS_PORT/$(instanceHttpsPort "${instance}")/g" \
+        -e "s/JBT_IPV4/$(instanceIPv4 "${instance}")/g" \
+        -e "s/JBT_IPV6/$(instanceIPv6 "${instance}")/g" 'configs/docker-compose.joomla.yml' >> "${file}"
   fi
 }
 
 # Create 'docker-compose.yml' file with one or multiple web servers.
-# 1st argument is e.g. "5.2-dev" or "4.4.1-alpha4 5.1.0"
+# 1st argument is e.g. "5.2-dev" or "4.4.1-alpha4 5.1.0" or "5.4-dev b5.4.8"
 # 2nd argument e.g. "php8.5" or "highest"
 # 3rd optional argument is "recreate", which replaces or inserts the web server container.
 #
@@ -696,16 +817,17 @@ function createDockerComposeFile() {
 # Returns existing Docker image name for given Joomla and PHP version.
 #   e.g. dockerImageName "4.4-dev" "php8.1" -> "php:8.1-apache"
 #   e.g. dockerImageName "3.9" "highest" -> "php:7.4-apache"
+#   e.g. dockerImageName "b54" "highest" -> "php:8.5-apache"
 #   exceptions/restrictions:
 #   - Docker images starting with Joomla 3.4 (but as with not working npm we start with >= 3.9)
 #
 function dockerImageName() {
-  local instance php_to_use php_version="$2"
-  instance=$(getMajorMinor "$1")
+  local major_minor php_to_use php_version="$2"
+  major_minor=$(instanceMajorMinor "$1")
 
   if [ -z "${php_version}" ] || [ "${php_version}" = "highest" ]; then
     for i in "${!JBT_JOOMLA_VERSIONS[@]}"; do
-      if [ "${JBT_JOOMLA_VERSIONS[$i]}" = "${instance}" ]; then
+      if [ "${JBT_JOOMLA_VERSIONS[$i]}" = "${major_minor}" ]; then
         php_to_use="php:${JBT_PHP_VERSIONS[$i]}"
       fi
     done

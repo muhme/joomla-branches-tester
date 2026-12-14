@@ -2,6 +2,7 @@
 #
 # import.sh - Imports Joomla export.
 #   import site.sql site.zip
+#   import b54 exports/54-initial.sql exports/54-initial.zip
 #
 # Distributed under the GNU General Public License version 2 or later
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
@@ -60,6 +61,7 @@ function help {
     import – Imports a Joomla export.
              Mandatory arguments are database dump file as *.sql and file backup as *.zip.
              Joomla version is auto-detected from libraries/src/Version.php inside the ZIP.
+             The optional Joomla instance, e.g. b54, imports into this instance (default is the detected version, e.g. 54).
              The optional argument 'help' displays this page. For full details see https://bit.ly/JBT--README.
     $(random_quote)"
 }
@@ -73,6 +75,9 @@ while [ $# -ge 1 ]; do
   if [[ "$1" =~ ^(help|-h|--h|-help|--help|-\?)$ ]]; then
     help
     exit 0
+  elif [[ "$1" =~ ^${JBT_INSTANCE_SLOT_LETTERS}?[0-9]+$ && -z "${instance}" ]]; then
+    instance="$1"
+    shift # Argument is eaten as Joomla instance
   elif [[ "$1" == *.sql ]]; then
     database_dump="$1"
     shift # Argument is eaten as database dump
@@ -120,8 +125,13 @@ if [ -z "${major_version}" ] || [ -z "${minor_version}" ]; then
   exit 1
 fi
 
-instance="${major_version}${minor_version}"
-log "Detected Joomla major and minor version as ${instance}"
+detected_version="${major_version}${minor_version}"
+log "Detected Joomla major and minor version as ${detected_version}"
+if [ -z "${instance}" ]; then
+  instance="${detected_version}"
+elif [ "$(instanceMajorMinor "${instance}")" != "${detected_version}" ]; then
+  warning "jbt-${instance} – Joomla major/minor mismatch: ZIP contains '${detected_version}'. Continuing anyway."
+fi
 
 dbhost=$(detectDatabaseFromSql "${database_dump}")
 
@@ -207,6 +217,22 @@ docker exec "jbt-${instance}" bash -c "sed \
   chmod 0444 configuration.php"
 
 configureJoomlaDebugAndLog "${instance}"
+
+# Cypress configuration files from a JBT export point to the exported instance, e.g. to 54 when importing into b54.
+# Adapt the instance-dependent values. Super User name, email and the database prefix remain, they belong to the imported data.
+https_port=$(instanceHttpsPort "${instance}")
+for config in "joomla-${instance}"/cypress.config.{js,mjs} "joomla-${instance}"/cypress.config.local.{js,mjs}; do
+  if [ -f "${config}" ]; then
+    log "jbt-${instance} – Adapting '${config}' for this instance"
+    sed -E \
+      -e "s|(baseUrl: 'https?://[^:/']+:)[0-9]+/|\1${https_port}/|" \
+      -e "s|db_name: .*|db_name: 'test_joomla_${instance}',|" \
+      -e "s|instance: .*|instance: '${instance}',|" \
+      -e "s|installationPath: .*|installationPath: '/jbt/joomla-${instance}',|" \
+      "${config}" > "${JBT_TMP_FILE}"
+    cp "${JBT_TMP_FILE}" "${config}" 2>/dev/null || sudo cp "${JBT_TMP_FILE}" "${config}"
+  fi
+done
 
 if grep -q "${JBT_SUPERUSER_USERNAME}.*Super Users" < <(docker exec "jbt-${instance}" php cli/joomla.php user:list); then
   log "jbt-${instance} – Joomla super user '${JBT_SUPERUSER_USERNAME}' already exists, skipping creation"

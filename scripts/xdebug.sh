@@ -108,13 +108,13 @@ EOF
     link=$(docker exec "jbt-${instance}" readlink "/usr/local")
     if [ "${link}" = "${with}" ]; then
       log "jbt-${instance} – Adding entry 'Listen jbt-${instance}'"
-      # As port number for 3.10 use 7910
+      # e.g. 7954 for 54, 7854 for b54 and 7910 for 310
       cat >>"${launch_json}" <<EOF
         {
             "name": "Listen jbt-${instance}",
             "type": "php",
             "request": "launch",
-            "port": 79${instance: -2},
+            "port": $(instanceXdebugPort "${instance}"),
             "pathMappings": {
                 "/var/www/html": "\${workspaceFolder}/joomla-${instance}"
             }

@@ -2,6 +2,7 @@
 #
 # export.sh - Exports a Joomla instance as database dump and file backup.
 #   export 54 -> exports/54-261014.sql and exports/54-261014.zip
+#   export b54 -> exports/b54-261014.sql and exports/b54-261014.zip
 #
 # Distributed under the GNU General Public License version 2 or later
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
@@ -20,7 +21,7 @@ source scripts/helper.sh
 function help {
   echo "
     export – Exports a Joomla instance, the opposite of 'import'.
-             Mandatory argument is the Joomla version number, e.g. 54.
+             Mandatory argument is the Joomla instance, e.g. 54 or b54.
              The optional argument 'help' displays this page. For full details see https://bit.ly/JBT--README.
     $(random_quote)"
 }
@@ -30,7 +31,7 @@ while [ $# -ge 1 ]; do
   if [[ "$1" =~ ^(help|-h|--h|-help|--help|-\?)$ ]]; then
     help
     exit 0
-  elif [[ "$1" =~ ^[0-9]+$ && -z "${instance}" ]]; then
+  elif [[ "$1" =~ ^${JBT_INSTANCE_SLOT_LETTERS}?[0-9]+$ && -z "${instance}" ]]; then
     instance="$1"
     shift # Argument is eaten as Joomla version
   else
@@ -42,7 +43,7 @@ done
 
 if [ -z "${instance}" ]; then
   help
-  error "The mandatory Joomla version number is missing, e.g. 54."
+  error "The mandatory Joomla instance is missing, e.g. 54 or b54."
   exit 1
 fi
 

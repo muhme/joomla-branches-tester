@@ -2,7 +2,9 @@
 #
 # setup.sh - Install and configure Docker web server containers initial or after switching PHP version.
 #   setup.sh 53
+#   setup.sh b54
 #   setup.sh 53 initial pgsql socket https://github.com/Elfangor93/joomla-cms:mod_community_info
+#   setup.sh b5.4.8 initial
 #
 # Distributed under the GNU General Public License version 2 or later
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
@@ -93,7 +95,10 @@ elif [ ${#patches[@]} -eq 0 ]; then
 fi
 # else: patches are filled in array
 
+# Instance name, e.g. '54' or 'b54' for an additional instance
 instance=$(getMajorMinor "${version}")
+# Joomla major and minor version number for version-dependent decisions, e.g. '54'
+major_minor=$(instanceMajorMinor "${instance}")
 
 log "jbt-${instance} – Create 'php/conf.d/error-logging.ini' to catch all PHP errors, notices and deprecated warnings"
 sed -e "s/JBT_INSTANCE/${instance}/" 'configs/error-logging.ini' > "${JBT_TMP_FILE}"
@@ -195,7 +200,7 @@ function installPeclExtension() {
   fi
 }
 
-if ((instance != 310 && instance >= 40)); then
+if ((major_minor != 310 && major_minor >= 40)); then
   # redis is a PECL extension and not available via docker-php-ext-install, needed for scripts/redis.
   log "jbt-${instance} – Installing Redis PHP extension"
   installPeclExtension redis https://github.com/phpredis/phpredis
@@ -274,14 +279,14 @@ if [ "$(printf '%s\n' "8.0.0" "${php_version}" | sort -V | head -n1)" = "8.0.0" 
   installPeclExtension xdebug https://github.com/xdebug/xdebug
   docker exec "jbt-${instance}" bash -c 'docker-php-ext-enable xdebug'
   xdebug_path=$(docker exec "jbt-${instance}" bash -c 'find /usr/local/lib/php/extensions/ -name "xdebug.so" | head -n 1')
-  # As port number for 3.10 use 7910
+  # e.g. 7954 for 54, 7854 for b54 and 7910 for 310
   docker exec "jbt-${instance}" bash -c "
   cat <<EOF > /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
   zend_extension=${xdebug_path}
   xdebug.mode=debug
   xdebug.start_with_request=yes
   xdebug.client_host=host.docker.internal
-  xdebug.client_port=79${instance: -2}
+  xdebug.client_port=$(instanceXdebugPort "${instance}")
   xdebug.log=/var/www/html/administrator/logs/xdebug.log
   xdebug.discover_client_host=true
   EOF
@@ -308,7 +313,7 @@ else
   if ${initial}; then
     if [ -z "${arg_repository}" ]; then
       git_repository="https://github.com/joomla/joomla-cms"
-      git_branch=$(fullName "${version}")
+      git_branch=$(fullName "$(withoutSlot "${version}")")
     else
       git_repository="${arg_repository}"
       git_branch="${arg_branch}"
@@ -319,7 +324,7 @@ else
       rm -rf /var/www/html/* /var/www/html/.??*; \
       git clone -b ${git_branch} --depth 1 ${git_repository} /var/www/html"
 
-    if ((instance != 310 && instance >= 50)); then
+    if ((major_minor != 310 && major_minor >= 50)); then
       version_file="joomla-${instance}/libraries/src/Version.php"
       if grep -q "DEV_STATUS = 'Stable'" "${version_file}"; then
         log "jbt-${instance} – Change DEV_STATUS from 'Stable' to 'JBT' to login even with installation folder"
@@ -427,7 +432,7 @@ if ${initial}; then
 fi
 
 # Define the cron job entry
-if ((instance == 310 || instance <= 40)); then
+if ((major_minor == 310 || major_minor <= 40)); then
   # 'cli/joomla.php scheduler:run' is only available since Joomla 4.1
   warning "jbt-${instance} – Skipping Task Scheduler cron job (CLI scheduler not available)"
 else

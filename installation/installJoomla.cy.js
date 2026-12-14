@@ -40,8 +40,8 @@ describe('Install Joomla', () => {
       db_name: Cypress.env('db_name'),
       db_prefix: Cypress.env('db_prefix'),
     };
-    // Get major minor version, e.g. 44
-    const instance = parseInt(Cypress.env('instance'), 10);
+    // Get major minor version, e.g. 44 from instance '44' or additional instance 'b44'
+    const instance = parseInt(String(Cypress.env('instance')).replace(/^[a-z]/, ''), 10);
 
     if (instance >= 40 && instance != 310) {
       // Using NPM module 'joomla-cypress'

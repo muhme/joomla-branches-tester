@@ -135,6 +135,8 @@ if [ ${#instancesToChange[@]} -eq 0 ]; then
 fi
 
 for instance in "${instancesToChange[@]}"; do
+  # Joomla major and minor version number for version-dependent decisions, e.g. 54 for b54
+  major_minor=$(instanceMajorMinor "${instance}")
   dbtype=$(dbTypeForVariant "${dbvariant}")
 
   docker exec "jbt-${instance}" bash -c "mkdir -p '/jbt/installation/joomla-${instance}' && \
@@ -143,13 +145,13 @@ for instance in "${instancesToChange[@]}"; do
   log "jbt-${instance} – Configure Cypress for variant ${dbvariant} (driver '${dbtype}' host '${dbhost}')"
   log "jbt-${instance} – Create 'installation/joomla-${instance}/cypress.config[.local].js' files"
 
-  https_port=$((instance + 100))
-  https_port=$(printf "%03d" "${https_port}")
+  # e.g. 7154 for 54 or 7354 for b54
+  https_port=$(instanceHttpsPort "${instance}")
   # Cypress configs for JBT installation environment
   configureCypressConfig "/jbt/configs/cypress.config.js" \
                          "/jbt/installation/joomla-${instance}/cypress.config.js" \
                          "${instance}" \
-                         "https://host.docker.internal:7$((instance + 100))/" \
+                         "https://host.docker.internal:${https_port}/" \
                          "${dbtype}" \
                          "${dbhost}" \
                          "" \
@@ -158,7 +160,7 @@ for instance in "${instancesToChange[@]}"; do
   configureCypressConfig "/jbt/configs/cypress.config.js" \
                          "/jbt/installation/joomla-${instance}/cypress.config.local.js" \
                          "${instance}" \
-                         "https://localhost:7$((instance + 100))/" \
+                         "https://localhost:${https_port}/" \
                          "${dbtype}" \
                          "host.docker.internal" \
                          "${dbport}" \
@@ -176,7 +178,7 @@ for instance in "${instancesToChange[@]}"; do
     configureCypressConfig "cypress.config.dist.${extension}" \
                            "cypress.config.${extension}" \
                            "${instance}" \
-                           "https://host.docker.internal:7$((instance + 100))/" \
+                           "https://host.docker.internal:${https_port}/" \
                            "${dbtype}" \
                            "${dbhost}" \
                            "" \
@@ -187,7 +189,7 @@ for instance in "${instancesToChange[@]}"; do
     configureCypressConfig "cypress.config.dist.${extension}" \
                            "cypress.config.local.${extension}" \
                            "${instance}" \
-                           "https://localhost:7$((instance + 100))/" \
+                           "https://localhost:${https_port}/" \
                            "${dbtype}" \
                            "host.docker.internal" \
                            "${dbport}" \
@@ -237,7 +239,7 @@ for instance in "${instancesToChange[@]}"; do
   # Set 'tEstValue' as secret etc.
   adjustJoomlaConfigurationForJBT "${instance}"
 
-  if (( instance != 310 && instance >= 41 )); then
+  if (( major_minor != 310 && major_minor >= 41 )); then
     log "jbt-${instance} – Disable B/C plugin(s)"
     if ! docker exec jbt-cypress sh -c "cd /jbt/installation && \
           CYPRESS_CACHE_FOLDER=/jbt/cypress-cache \
@@ -253,7 +255,7 @@ for instance in "${instancesToChange[@]}"; do
   # If you like to test by own use e.g.
   # CYPRESS_CACHE_FOLDER=cypress-cache CYPRESS_specPattern='installation/snoozeUpdateNotification.cy.js' \
   #   npx cypress open --config-file installation/joomla-54/cypress.config.js
-  if (( instance == 53 || instance == 54 )); then
+  if (( major_minor == 53 || major_minor == 54 )); then
     log "jbt-${instance} – Snooze Joomla 6 notification if present"
     if ! docker exec jbt-cypress sh -c "cd /jbt/installation && \
           CYPRESS_CACHE_FOLDER=/jbt/cypress-cache \
@@ -269,7 +271,7 @@ for instance in "${instancesToChange[@]}"; do
   configureJoomlaDebugAndLog "${instance}"
 
   # Starting with Joomla 4.1 disable Lazy Scheduler
-  if (( instance != 310 && instance >= 41 )); then
+  if (( major_minor != 310 && major_minor >= 41 )); then
     log "jbt-${instance} – Disable Lazy Scheduler (as we are triggered with native cron)"
     if ! docker exec jbt-cypress sh -c "cd /jbt/installation && \
           CYPRESS_CACHE_FOLDER=/jbt/cypress-cache \

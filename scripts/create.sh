@@ -5,6 +5,7 @@
 #   create 51 pgsql socket
 #   create 52 53 php8.1 recreate
 #   create 52 https://github.com/Elfangor93/joomla-cms:mod_community_info
+#   create 54 b54 c5.4.8
 #
 # Distributed under the GNU General Public License version 2 or later
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
@@ -26,6 +27,8 @@ function help {
              One or more optional Joomla version(s), if not specified, ${JBT_ALL_USED_BRANCHES[*]} are used
                or use 'all' for: ${JBT_HIGHEST_VERSION[*]}.
                See 'scripts/versions' for all usable versions.
+               Prefix a version with '${JBT_INSTANCE_SLOTS[1]}' or '${JBT_INSTANCE_SLOTS[2]}' for an additional instance of the same major and minor version,
+               e.g. '54 ${JBT_INSTANCE_SLOTS[1]}54 ${JBT_INSTANCE_SLOTS[2]}5.4.8' (not available for 3.10).
              The optional database variant can be one of: $(databaseVariantsForHelp) (default is mariadbi).
              The optional 'socket' argument configures database access via Unix socket (default is TCP host).
              The optional 'recreate' argument creates or recreates specified Joomla web server containers.
@@ -114,6 +117,26 @@ else
     exit 1
   fi
 fi
+
+# Each instance can only be given once, e.g. not '5.4.7 5.4.8' as both would be instance 54
+instancesToInstall=()
+for version in "${versionsToInstall[@]}"; do
+  instance=$(getMajorMinor "${version}")
+  if [[ " ${instancesToInstall[*]} " == *" ${instance} "* ]]; then
+    # Suggest the first free slot, e.g. 'c5.4.8' if 'b54' is already given
+    suggestion=""
+    for slot_letter in "${JBT_INSTANCE_SLOTS[@]:1}"; do
+      if [[ " ${instancesToInstall[*]} " != *" ${slot_letter}$(instanceMajorMinor "${instance}") "* ]]; then
+        suggestion=", e.g. '${slot_letter}$(withoutSlot "${version}")'"
+        break
+      fi
+    done
+    error "Instance '${instance}' is given more than once." \
+          "Use the '${JBT_INSTANCE_SLOTS[1]}' or '${JBT_INSTANCE_SLOTS[2]}' prefix for an additional instance${suggestion}."
+    exit 1
+  fi
+  instancesToInstall+=("${instance}")
+done
 
 if [ -n "${git_repository}" ] && [ ${#versionsToInstall[@]} -ne 1 ]; then
   error "If you use repository:branch, please specify one Joomla version."

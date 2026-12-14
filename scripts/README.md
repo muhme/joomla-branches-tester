@@ -35,12 +35,12 @@ The following scripts are available and the use is described in [../README.md](.
 | --- | --- | --- |
 | [check](check) | Searching a JBT log file for critical issues or selected information. | Optional argumenta are `jbt`, `scripts` and logfile name (default is latest). |
 | [clean](clean.sh) | Delete all `jbt-*`-Docker containers and the `joomla-branches-tester_default` Docker network and `joomla-*` folders. | Used by `scripts/create` or for you to get rid of all the stuff. |
-| [create](create.sh) | (Re-)Build all docker containers. | Optional arguments are database variant, `socket`, PHP version, `no-cache` and the Joomla instances. |
+| [create](create.sh) | (Re-)Build all docker containers. | Optional arguments are database variant, `socket`, PHP version, `no-cache` and the Joomla instances. Prefix `b` or `c` creates an additional instance of the same major and minor version, e.g. `b54` or `c5.4.8`. |
 | [cypress](cypress.sh) | Running interactive Cypress GUI. | Mandatory argument is the Joomla instance. Optional argument is `local` to use a locally installed Cypress. |
 | [database](database.sh) | Changes database and database driver. | :warning: The overall database content is lost.<br />Mandatory argument is the database variant. Optional arguments are`socket` and Joomla instances. |
-| [export](export.sh) | Export a Joomla instance as ZIP package and SQL dump, the opposite of `import`. Supports MySQL, MariaDB and PostgreSQL. | Mandatory argument is the Joomla instance, e.g. `54`. |
+| [export](export.sh) | Export a Joomla instance as ZIP package and SQL dump, the opposite of `import`. Supports MySQL, MariaDB and PostgreSQL. | Mandatory argument is the Joomla instance, e.g. `54` or `b54`. |
 | [graft](graft.sh) | Grafting a Joomla package onto a branch. | :warning: The overall database content is lost.<br />Mandatory argument is the Joomla package. Optional argument is the database variant.|
-| [import](import.sh) | Import a Joomla instance from a ZIP package and an SQL dump. | Arguments are one `.zip` and one `.sql` file. |
+| [import](import.sh) | Import a Joomla instance from a ZIP package and an SQL dump. | Arguments are one `.zip` and one `.sql` file. Optional argument is the Joomla instance to import into, e.g. `b54`. |
 | [info](info) | Retrieves Joomla Branches Tester status information. | Optional arguments are `instance`, `base`, `history` and Joomla instances. |
 | [log](log) | Simple another name for the `check` script. |  |
 | [patch](patch.sh) | Apply Git patches in 'joomla-cms', 'joomla-cypress' or 'joomla-framework/database'. | Arguments are one or multiple patches and optional Joomla instances. |

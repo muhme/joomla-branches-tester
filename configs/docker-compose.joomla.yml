@@ -1,19 +1,20 @@
-# docker-compose.joomla.yml - Joomla Web Server entry, to be customized with the version number
-#                             e.g. 5.2.9   -> 52 for VVV, 0 for WWW,  52 for XXX, 052 for ZZZ and joomla:5.2-php8.3-apache for YYY
-#                             e.g. 3.10.12 -> 10 for VVV, 3 for WWW, 310 for XXX, 310 for ZZZ and joomla:3.10-php8.0-apache for YYY
+# docker-compose.joomla.yml - Joomla Web Server entry, to be customized with the instance name, see appendWebServer()
+#                             e.g. b54 -> b54 for JBT_INSTANCE, php:8.5-apache for JBT_IMAGE,
+#                                         7254 for JBT_HTTP_PORT, 7354 for JBT_HTTPS_PORT,
+#                                         10.1.0.54 for JBT_IPV4 and fd00::1:54 for JBT_IPV6
 #
 # Distributed under the GNU General Public License version 2 or later
 # Copyright (c) 2024 - 2026 Heiko Lübbe and contributors
 # https://github.com/muhme/joomla-branches-tester
 
-  jbt-XXX:
-    container_name: jbt-XXX
-    image: YYY # jbt-XXX image
+  jbt-JBT_INSTANCE:
+    container_name: jbt-JBT_INSTANCE
+    image: JBT_IMAGE # jbt-JBT_INSTANCE image
     restart: unless-stopped
     entrypoint: [ "/bin/bash", "-lc", "/usr/sbin/cron -f & exec apache2-foreground" ]
     ports:
-      - 7ZZZ:80
-      - 7UUU:443
+      - JBT_HTTP_PORT:80
+      - JBT_HTTPS_PORT:443
     environment:
       JOOMLA_DB_HOST: mysql
       JOOMLA_DB_PASSWORD: root
@@ -33,7 +34,7 @@
         source: .
         target: /jbt
       - type: bind
-        source: ./joomla-XXX
+        source: ./joomla-JBT_INSTANCE
         target: /var/www/html
         bind:
           create_host_path: true
@@ -54,7 +55,7 @@
         target: /mitm
     networks:
       jbt-network:
-        ipv4_address: 10.0.WWW.VVV
-        ipv6_address: fd00::XXX
+        ipv4_address: JBT_IPV4
+        ipv6_address: JBT_IPV6
     cap_add:
       - SYS_PTRACE # Allow ptrace in the Docker container to be able to use the strace command

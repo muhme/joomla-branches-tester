@@ -72,6 +72,8 @@ if [ "${todo}" = "on" ]; then
 fi
 
 for instance in "${instancesToChange[@]}"; do
+  # Joomla major and minor version number for version-dependent decisions, e.g. 54 for b54
+  major_minor=$(instanceMajorMinor "${instance}")
 
   if [ ! -f "joomla-${instance}/configuration.php" ]; then
     warning "jbt-${instance} – No 'configuration.php' found, jumped over"
@@ -79,7 +81,7 @@ for instance in "${instancesToChange[@]}"; do
   fi
 
   if [ "${todo}" = "on" ]; then
-    if ((instance == 310 || instance < 40)); then
+    if ((major_minor == 310 || major_minor < 40)); then
       warning "jbt-${instance} – Memcached is only supported for Joomla >= 4.0, skipped over"
     elif docker exec "jbt-${instance}" bash -c "grep -q \"cache_handler = 'memcached'\" configuration.php"; then
       log "jbt-${instance} – Memcached cache is already enabled"
