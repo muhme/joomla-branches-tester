@@ -28,15 +28,15 @@ function detectDatabaseFromSql {
   header=$(head -5 "${sql_file}")
 
   # mysqldump/mariadb-dump write the tool name in the very first comment line
-  if echo "${header}" | grep -qi 'PostgreSQL database dump'; then
+  if grep -qi 'PostgreSQL database dump' <<< "${header}"; then
     echo "jbt-pg"
     return 0
   fi
-  if echo "${header}" | grep -qi 'MariaDB dump'; then
+  if grep -qi 'MariaDB dump' <<< "${header}"; then
     echo "jbt-madb"
     return 0
   fi
-  if echo "${header}" | grep -qi 'MySQL dump'; then
+  if grep -qi 'MySQL dump' <<< "${header}"; then
     echo "jbt-mysql"
     return 0
   fi
@@ -208,7 +208,7 @@ docker exec "jbt-${instance}" bash -c "sed \
 
 configureJoomlaDebugAndLog "${instance}"
 
-if docker exec "jbt-${instance}" php cli/joomla.php user:list | grep -q "${JBT_SUPERUSER_USERNAME}.*Super Users"; then
+if grep -q "${JBT_SUPERUSER_USERNAME}.*Super Users" < <(docker exec "jbt-${instance}" php cli/joomla.php user:list); then
   log "jbt-${instance} – Joomla super user '${JBT_SUPERUSER_USERNAME}' already exists, skipping creation"
 else
   log "jbt-${instance} – Creating Joomla super user '${JBT_SUPERUSER_USERNAME}' with password '${JBT_SUPERUSER_PASSWORD}'"

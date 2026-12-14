@@ -581,7 +581,7 @@ function applyDebugPluginWorkaround() {
   # Only needed for the lazy proxy plugin (Joomla 6.1+), not yet applied, and old code still present
   if [ ! -f "${file}" ] || ! grep -q 'lazy(Debug::class' "${provider}" 2>/dev/null ||
      grep -qF "${JBT_DEBUG_PLUGIN_MARKER}" "${file}" ||
-     ! grep -q '^        \$db->setMonitor(null);$' "${file}"; then
+     ! grep -qxF "        \$db->setMonitor(null);" "${file}"; then
     return 0
   fi
   warning "jbt-${instance} – Applying workaround for Debug plugin issue joomla/joomla-cms#47596"
@@ -801,8 +801,8 @@ restoreInstallationFolder() {
   if [ ! -d "joomla-${instance}/installation" ]; then
     if [ -d "installation/joomla-${instance}/installation" ]; then
       log "jbt-${instance} – Restoring 'joomla-${instance}/installation' directory"
-      cp -r "installation/joomla-${instance}/installation" "joomla-${instance}/installation" 2>/dev/null ||
-        sudo cp -r "installation/joomla-${instance}/installation" "joomla-${instance}/installation"
+      cp -R "installation/joomla-${instance}/installation" "joomla-${instance}/installation" 2>/dev/null ||
+        sudo cp -R "installation/joomla-${instance}/installation" "joomla-${instance}/installation"
       if [ -f "joomla-${instance}/package.json" ]; then
         log "jbt-${instance} – Running npm clean install"
         docker exec "jbt-${instance}" bash -c 'cd /var/www/html && npm ci'
