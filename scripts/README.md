@@ -71,6 +71,15 @@ See the following example:
 JBT warnings are marked with " WRN " and colored orange.
 Coloring can be avoided by setting the environment variable [NO_COLOR=1](https://no-color.org/).
 
+:point_right: Error handling is uniform for all scripts that source `helper.sh`, which sets `set -Eeo pipefail`:
+A failing command, also inside a function or in any part of a pipeline, stops the script immediately
+with an " ERR " message naming the script and line number, and with exit status 1.
+Failures that are acceptable must be handled explicitly, either silently with `cmd || true`
+or with a warning, e.g. `cmd || warning "cmd failed, continuing"`.
+Exceptions are `test.sh`, which counts failed tests itself and switches this mode off again,
+and `check` and `log`, which only read log files.
+The wrapper scripts without `.sh` extension return the exit status of the called `.sh` script.
+
 ## Engine Room Scripts
 
 The following scripts are for internal usage only:

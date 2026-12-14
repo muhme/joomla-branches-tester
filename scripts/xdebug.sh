@@ -94,7 +94,7 @@ if [ "${todo}" = "on" ]; then
   log "Creating File '.vscode/launch.json'"
   launch_json=".vscode/launch.json"
   dir=$(dirname "${launch_json}")
-  mkdir -p "${dir}" 2>/dev/null || (sudo mkdir -p "${dir}" && sudo 777 "${dir}")
+  mkdir -p "${dir}" 2>/dev/null || (sudo mkdir -p "${dir}" && sudo chmod 777 "${dir}")
   cat >"${launch_json}" <<EOF
 {
     "version": "0.2.0",

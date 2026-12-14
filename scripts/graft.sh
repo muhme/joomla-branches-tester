@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/bash
 #
 # graft.sh - Places a Joomla package onto an existing instance.
 #            Just like in plant grafting, where a scion is joined to a rootstock.

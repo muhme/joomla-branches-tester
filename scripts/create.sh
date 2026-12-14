@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/bash
 #
 # create.sh - Create Docker containers based on Joomla Git branches.
 #   create
@@ -337,9 +337,9 @@ for version in "${versionsToInstall[@]}"; do
   if [ "${recreate}" = true ]; then
 
     # Container exists?
-    if docker ps -a --format '{{.Names}}' | grep -q "^jbt-${instance}$"; then
+    if docker ps -a --format '{{.Names}}' | grep "^jbt-${instance}$" >/dev/null; then
       # Running?
-      if docker ps --format '{{.Names}}' | grep -q "^jbt-${instance}$"; then
+      if docker ps --format '{{.Names}}' | grep "^jbt-${instance}$" >/dev/null; then
         log "jbt-${instance} – Stopping Docker Container"
         docker stop "jbt-${instance}" || warning "jbt-${instance} – Ignoring failure to stop Docker container"
       fi

@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/bash
 #
 # patch.sh - Apply Git patches in the repositories ‘joomla-cms’, ‘joomla-cypress’ or ‘joomla-framework/database’.
 #
@@ -128,7 +128,7 @@ for instance in "${instancesToPatch[@]}"; do
         log "jbt-${instance} – Git unshallow '${repo}' repository"
         docker exec "jbt-${instance}" git fetch --unshallow
       fi
-      repo_version=$(grep '"version":' "joomla-${instance}/package.json" | sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p')
+      repo_version=$(grep '"version":' "joomla-${instance}/package.json" | sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' || true)
       dir="."
       current_branch=$(docker exec "jbt-${instance}" bash -c "git branch --show-current")
       if [ "${current_branch}" != "${merge_branch}" ]; then

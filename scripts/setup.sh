@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/bash
 #
 # setup.sh - Install and configure Docker web server containers initial or after switching PHP version.
 #   setup.sh 53

@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/bash
 #
 # export.sh - Exports a Joomla instance as database dump and file backup.
 #   export 54 -> exports/54-261014.sql and exports/54-261014.zip

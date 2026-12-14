@@ -11,6 +11,13 @@ if [[ "${BASH_SOURCE[0]}" = "${0}" ]]; then
     exit 1
 fi
 
+# Uniform error handling for all scripts sourcing this helper:
+#   -e          exit on a failing command (see errorHandler and the ERR trap at the end of this file)
+#   -E          functions, command substitutions and subshells inherit the ERR trap
+#   -o pipefail a pipeline fails if any of its commands fails, not only the last one
+# Failures that are acceptable have to be caught explicitly, e.g. "cmd || warning 'cmd failed, continuing'".
+set -Eeo pipefail
+
 # All relative 'cd' calls in the scripts are relative to the JBT directory
 unset CDPATH
 
@@ -128,12 +135,12 @@ declare -a \
 declare -a \
   JBT_ALL_USED_BRANCHES=()
   # Get the JSON data from both the main branches and stale branches URLs
-  json_data=$(curl -s "https://github.com/joomla/joomla-cms/branches")
-  stale_json_data=$(curl -s "https://github.com/joomla/joomla-cms/branches/stale")
+  json_data=$(curl -s "https://github.com/joomla/joomla-cms/branches" || true)
+  stale_json_data=$(curl -s "https://github.com/joomla/joomla-cms/branches/stale" || true)
   # Extract the names of the branches, only with grep and sed, so as not to install any dependencies, e.g. jq
   # Use sed with -E flag to enable extended regular expressions, which is also working with macOS sed.
   branches=$(echo "${json_data}" "${stale_json_data}" | grep -o '"name":"[0-9]\+\.[0-9]\+-dev"' |
-              sed -E 's/"name":"([0-9]+\.[0-9]+-dev)"/\1/')
+              sed -E 's/"name":"([0-9]+\.[0-9]+-dev)"/\1/' || true)
   # shellcheck disable=SC2162 # Not set -r as 2nd option as it will not work for old Bashes and there are no backslashes here
   read -a JBT_ALL_USED_BRANCHES <<< "$(echo "${branches}" | tr ' ' '\n' | sort -n | tr '\n' ' ')"
 
@@ -864,7 +871,7 @@ function random_quote() {
   esac
 
   # Fetch JSON from the quote API
-  json=$(curl -s "https://api.zitat-service.de/v1/quote?language=${language}")
+  json=$(curl -s "https://api.zitat-service.de/v1/quote?language=${language}" || true)
 
   # Extract the quote
   # Sometimes \r and \n are included and deleted respective replaced
@@ -960,14 +967,21 @@ red() {
   echo -e "${JBT_RED}$*${JBT_RESET}"
 }
 
-# With -e set, the script exits immediately on command failure.
-# Show a red error message with the script name and line number.
+# Remove the temporary files.
 #
 cleanupTemporaryFiles() {
   rm -rf "${JBT_TMP_FILE}" "${JBT_TMP_FILE}.db-count"
 }
 
+# With -e set, the script exits immediately on command failure.
+# Show a red error message with the script name and line number.
+#
 errorHandler() {
+  # With -E the ERR trap is also inherited by subshells, e.g. "$(cmd)" or pipeline parts.
+  # Ignore it there, the parent shell decides with its own exit status check.
+  if [ "${BASH_SUBSHELL}" -gt 0 ]; then
+    return 0
+  fi
   error "An error occurred, probably in script '$(basename "$0")' in line $1."
   error '<<<' "Script '$(basename "$0")' failed after $(runningTime)."
   trap - EXIT
@@ -1001,7 +1015,7 @@ log ">>>" "'$0${*:+ $*}' started"
 if [ -f "docker-compose.yml" ] && [ "$(basename "$0")" != "clean.sh" ] && grep -q "jbt_cypress" "docker-compose.yml"; then
     error "Installation < 2.0.0 found, hostnames changed. You need first to run 'scripts/create'."
     # Give only warning, don't stop as we may running 'scripts/create'
-elif find . -maxdepth 1 -type d -name "branch_*" | grep -q . && [ "$(basename "$0")" != "clean.sh" ]; then
+elif [ -n "$(find . -maxdepth 1 -type d -name "branch_*")" ] && [ "$(basename "$0")" != "clean.sh" ]; then
     # Instance is JBT version < 2.0.8. created and we are not running 'scripts/clean'
     error "Installation < 2.0.8 found, branch directory names changed. You need first to run 'scripts/create'."
     # Give only warning, don't stop as we may running 'scripts/create'

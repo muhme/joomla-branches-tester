@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/bash
 #
 # database.sh - Change the database and database driver for all, one or multiple Joomla containers.
 #   scripts/database mysqli socket

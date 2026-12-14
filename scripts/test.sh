@@ -19,7 +19,9 @@ if ! CDPATH='' cd "$(dirname "$0")/.." || [[ ! -f "scripts/helper.sh" ]]; then
 fi
 
 source scripts/helper.sh
-# test script counts errors by own and should not stop on command failures
+# test script counts errors by own and should not stop on command failures,
+# therefore the uniform error handling from helper.sh is switched off again
+set +eE +o pipefail
 trap - ERR
 
 function help {

@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/bash
 #
 # import.sh - Imports Joomla export.
 #   import site.sql site.zip
@@ -42,11 +42,11 @@ function detectDatabaseFromSql {
   fi
 
   # Fallback: scan deeper for distinctive syntax
-  if head -1000 "${sql_file}" | grep -qiE '(CREATE SEQUENCE|COPY .* FROM stdin|SELECT pg_catalog)'; then
+  if head -1000 "${sql_file}" | grep -iE '(CREATE SEQUENCE|COPY .* FROM stdin|SELECT pg_catalog)' >/dev/null; then
     echo "jbt-pg"
     return 0
   fi
-  if head -1000 "${sql_file}" | grep -qi 'MariaDB'; then
+  if head -1000 "${sql_file}" | grep -i 'MariaDB' >/dev/null; then
     echo "jbt-madb"
     return 0
   fi

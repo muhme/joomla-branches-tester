@@ -85,7 +85,7 @@ for todo in "${all_todos[@]}"; do
     if ${docker_running}; then
       echo "  Docker version $(docker version --format '{{.Server.Version}}') is running with" \
         "$(docker ps -q | wc -l | tr -d ' ') containers and $(docker images -q | wc -l | tr -d ' ') images"
-      docker inspect jbt-network|grep EnableIPv6| sed -e 's/[ ]*//' -e 's/[",]//g' -e 's/^/  /'
+      docker inspect jbt-network|grep EnableIPv6| sed -e 's/[ ]*//' -e 's/[",]//g' -e 's/^/  /' || true
     fi
 
   elif [ "$todo" = "base" ]; then
@@ -130,12 +130,12 @@ for todo in "${all_todos[@]}"; do
 
       version_file="joomla-${instance}/libraries/src/Version.php"
       if [ -f "${version_file}" ]; then
-        product=$(grep "const PRODUCT" "${version_file}" | awk -F"'" '{print $2}')
-        major_version=$(grep "const MAJOR_VERSION" "${version_file}" | awk -F" " '{print $NF}' | tr -d ';')
-        minor_version=$(grep "const MINOR_VERSION" "${version_file}" | awk -F" " '{print $NF}' | tr -d ';')
-        patch_version=$(grep "const PATCH_VERSION" "${version_file}" | awk -F" " '{print $NF}' | tr -d ';')
-        extra_version=$(grep "const EXTRA_VERSION" "${version_file}" | awk -F"'" '{print $NF}' | tr -d ';')
-        dev_status=$(grep "const DEV_STATUS" "${version_file}" | awk -F"'" '{print $2}')
+        product=$(grep "const PRODUCT" "${version_file}" | awk -F"'" '{print $2}' || true)
+        major_version=$(grep "const MAJOR_VERSION" "${version_file}" | awk -F" " '{print $NF}' | tr -d ';' || true)
+        minor_version=$(grep "const MINOR_VERSION" "${version_file}" | awk -F" " '{print $NF}' | tr -d ';' || true)
+        patch_version=$(grep "const PATCH_VERSION" "${version_file}" | awk -F" " '{print $NF}' | tr -d ';' || true)
+        extra_version=$(grep "const EXTRA_VERSION" "${version_file}" | awk -F"'" '{print $NF}' | tr -d ';' || true)
+        dev_status=$(grep "const DEV_STATUS" "${version_file}" | awk -F"'" '{print $2}' || true)
         echo -n "  Joomla Version: $product $major_version.$minor_version.$patch_version"
         if [ -n "${extra_version}" ]; then
           echo "-$extra_version"
@@ -156,9 +156,9 @@ for todo in "${all_todos[@]}"; do
       fi
 
       if [ -f "joomla-${instance}/configuration.php" ]; then
-        db_host=$(grep -m 1 "\$host" "joomla-${instance}/configuration.php" | sed 's/.*= *//; s/;.*//')
-        db_name=$(grep -m 1 "\$db " "joomla-${instance}/configuration.php" | sed 's/.*= *//; s/;.*//')
-        db_type=$(grep -m 1 "\$dbtype" "joomla-${instance}/configuration.php" | sed 's/.*= *//; s/;.*//')
+        db_host=$(grep -m 1 "\$host" "joomla-${instance}/configuration.php" | sed 's/.*= *//; s/;.*//' || true)
+        db_name=$(grep -m 1 "\$db " "joomla-${instance}/configuration.php" | sed 's/.*= *//; s/;.*//' || true)
+        db_type=$(grep -m 1 "\$dbtype" "joomla-${instance}/configuration.php" | sed 's/.*= *//; s/;.*//' || true)
         echo "  Database: Type ${db_type}, Host ${db_host}, Name ${db_name}"
       else
         echo "  Without configuration.php file?"

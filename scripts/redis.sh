@@ -146,7 +146,7 @@ for instance in "${instancesToChange[@]}"; do
     elif docker exec "jbt-${instance}" bash -c "grep -q \"cache_handler = 'redis'\" configuration.php"; then
       log "jbt-${instance} – Redis cache is already enabled"
     else
-      redisDb=$(findFirstFreeRedisDb)
+      redisDb=$(findFirstFreeRedisDb || true)
       if [ -z "${redisDb}" ]; then
         error "jbt-${instance} – No free Redis DB left in range 0..15. Please disable Redis on another instance first."
         exit 1

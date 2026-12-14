@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/bash
 #
 # patchtester.sh - Install or uninstall Joomla Patch Tester on all, one or multiple Docker containers, e.g.
 #   scripts/patchtester ghp_42g8n8uCZtplQNnbNrEWsTrFfQgYAU4711Tc
@@ -127,7 +127,11 @@ if ${install}; then
   REPO="joomla-extensions/patchtester"
   if [ -z "${patchTesterVersion}" ]; then
     # Fetch the redirect URL for the latest release
-    latest_tag_URL=$(curl -s -I https://github.com/${REPO}/releases/latest | grep -i Location | awk '{print $2}' | tr -d '\r')
+    latest_tag_URL=$(curl -s -I https://github.com/${REPO}/releases/latest | grep -i Location | awk '{print $2}' | tr -d '\r' || true)
+    if [ -z "${latest_tag_URL}" ]; then
+      error "Unable to determine the latest Patch Tester release from 'https://github.com/${REPO}/releases/latest'."
+      exit 1
+    fi
     # e.g. 5.0.1 from https://github.com/joomla-extensions/patchtester/releases/tag/5.0.1
     patchTesterVersion=$(basename "${latest_tag_URL}")
     log "The latest patch tester release puzzled out as ${patchTesterVersion}"

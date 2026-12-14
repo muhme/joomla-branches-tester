@@ -12,4 +12,7 @@ log_file="logs/$(date '+%Y-%m-%d-%H%M%S')-cypress.txt"
 mkdir -p "${jbt_dir}/logs" 2>/dev/null || (sudo mkdir -p "${jbt_dir}/logs" && sudo chmod 777 "${jbt_dir}/logs")
 echo "*** Using log file: ${log_file}"
 "$(dirname "$0")/cypress.sh" "$@" 2>&1 | tee -a "${jbt_dir}/${log_file}"
+# Without pipefail the pipeline exit status is from tee, keep the exit status from the script
+exit_status=${PIPESTATUS[0]}
 echo "*** Log file used: ${log_file}"
+exit "${exit_status}"
