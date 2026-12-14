@@ -12,6 +12,11 @@
 
 CDPATH='' cd "$(dirname "$0")/.." || exit 1
 
+if ! command -v shellcheck >/dev/null 2>&1; then
+    echo "*** Error: 'shellcheck' command not found, please install it first, see https://www.shellcheck.net." >&2
+    exit 1
+fi
+
 find scripts -type f | grep -v -e .md -e .py -e .DS_Store | while read -r file; do
     echo "FILE ${file}"
     shellcheck -x "${file}"
