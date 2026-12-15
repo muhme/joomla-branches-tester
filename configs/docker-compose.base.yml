@@ -113,7 +113,7 @@ services:
 
   myadmin:
     container_name: jbt-mya
-    image: phpmyadmin/phpmyadmin
+    image: phpmyadmin:latest # official multi-arch image, phpmyadmin/phpmyadmin is amd64 only
     environment:
       PMA_HOSTS: jbt-mysql:3306, jbt-madb:3306
       PMA_USER: root
@@ -171,11 +171,12 @@ services:
 
   novnc:
     container_name: jbt-novnc
-    image: theasp/novnc:latest
+    build:
+      context: .
+      dockerfile: dockerfile-novnc.yml
     environment:
       - DISPLAY_WIDTH=1280
       - DISPLAY_HEIGHT=720
-      - RUN_XTERM=no
     restart: unless-stopped
     ports:
       - "7005:8080"

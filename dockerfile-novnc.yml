@@ -1,0 +1,32 @@
+# dockerfile-novnc.yml - Create Docker image with X11 display server and noVNC web viewer
+#
+# Replaces the amd64-only 'theasp/novnc' image to run natively on amd64 and arm64.
+# Cypress in 'jbt-cypress' uses DISPLAY=jbt-novnc:0 (X11 TCP port 6000) and the browser
+# watches via http://host.docker.internal:7005/vnc.html?autoconnect=true&resize=scale
+#
+# Distributed under the GNU General Public License version 2 or later, Copyright (c) 2026 Heiko Lübbe
+# https://github.com/muhme/joomla-branches-tester
+
+FROM debian:trixie-slim
+
+RUN set -ex; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      fluxbox \
+      novnc \
+      supervisor \
+      websockify \
+      x11vnc \
+      xvfb; \
+    rm -rf /var/lib/apt/lists/*
+
+ENV DISPLAY=:0 \
+    DISPLAY_WIDTH=1280 \
+    DISPLAY_HEIGHT=720 \
+    LC_ALL=C.UTF-8
+
+COPY configs/supervisord-novnc.conf /etc/supervisor/supervisord-novnc.conf
+
+EXPOSE 8080
+
+CMD ["supervisord", "-c", "/etc/supervisor/supervisord-novnc.conf"]
