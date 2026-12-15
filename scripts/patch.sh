@@ -32,6 +32,8 @@ instancesToPatch=()
 installation=false
 # Don't use "jbt-${repo_version}", use 'jbt-merged' as constant as with Git merge the repository version may change.
 merge_branch="jbt-merged"
+# There is no Git user configured inside the containers, but a merge commit needs one.
+git_merge="git -c user.name='Joomla Branches Tester' -c user.email='jbt@test.com' merge --no-edit"
 
 while [ $# -ge 1 ]; do
   if [[ "$1" =~ ^(help|-h|--h|-help|--help|-\?)$ ]]; then
@@ -102,7 +104,7 @@ if ${installation}; then
       # Using a simple Git merge (instead of a three-way diff) to apply the specific PR differences between
       # the two branches. This may introduce additional changes, but ensures the merge is possible.
       log "installation/joomla-cypress – Apply PR ${patch}"
-      docker exec "jbt-${instance}" bash -c "cd /jbt/installation/joomla-cypress && git merge \"jbt-pr-${patch_number}\""
+      docker exec "jbt-${instance}" bash -c "cd /jbt/installation/joomla-cypress && ${git_merge} \"jbt-pr-${patch_number}\""
     fi
   done
   exit 0
@@ -173,7 +175,7 @@ for instance in "${instancesToPatch[@]}"; do
       docker exec "jbt-${instance}" bash -c "
         cd \"${basedir}/${repo}\"
         git fetch origin \"pull/${patch_number}/head:jbt-pr-${patch_number}\"
-        git merge \"jbt-pr-${patch_number}\"
+        ${git_merge} \"jbt-pr-${patch_number}\"
         git config --global --add safe.directory \"/var/www/html/${basedir}/${repo}\""
       continue
     elif
@@ -192,7 +194,7 @@ for instance in "${instancesToPatch[@]}"; do
       log "jbt-${instance} – Apply PR ${patch}"
       docker exec "jbt-${instance}" bash -c "
         [ \"${repo}\" != \"joomla-cms\" ] && cd \"${basedir}/${repo}\"
-        git merge \"jbt-pr-${patch_number}\""
+        ${git_merge} \"jbt-pr-${patch_number}\""
       continue
     fi
   done
