@@ -148,6 +148,8 @@ The ports and IP addresses are derived from the first instance:
 
 :point_right: There are no additional instances for Joomla 3.10, as its port numbers would collide.
 
+To delete instances no longer needed, give them as arguments to `scripts/clean`, see [Deleting Joomla Instances](#deleting-joomla-instances).
+
 <details>
   <summary>See the detailed list of Docker containers.</summary>
 
@@ -1378,6 +1380,24 @@ To remove all JBT containers and free up gigabytes of disk space from `joomla-*`
 ```
 scripts/clean
 ```
+
+:warning: Without arguments, everything is deleted immediately, without any further question:
+all JBT Docker containers, networks and volumes, all Joomla instances with their databases,
+the `joomla-*` directories and all log files except the most recent one.
+
+#### Deleting Joomla Instances
+
+To delete only one or more Joomla instances, e.g. [additional instances](#additional-instances), give them as arguments:
+
+```
+scripts/clean b54 c54
+```
+
+For each given instance, the Docker container (e.g. `jbt-b54`), its entry in `docker-compose.yml`,
+the database (e.g. `test_joomla_b54`) and the directories `joomla-b54` and `installation/joomla-b54` are deleted.
+The base containers and all other Joomla instances remain.
+This is also done without any further question.
+An instance can be created again at any time, e.g. with `scripts/create recreate b5.4.8`.
 
 ## Database and File System Consistency
 

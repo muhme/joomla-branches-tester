@@ -34,7 +34,7 @@ The following scripts are available and the use is described in [../README.md](.
 | Script | Description | Additional Info |
 | --- | --- | --- |
 | [check](check) | Searching a JBT log file for critical issues or selected information. | Optional argumenta are `jbt`, `scripts` and logfile name (default is latest). |
-| [clean](clean.sh) | Delete all `jbt-*`-Docker containers and the `joomla-branches-tester_default` Docker network and `joomla-*` folders. | Used by `scripts/create` or for you to get rid of all the stuff. |
+| [clean](clean.sh) | Delete all `jbt-*`-Docker containers and the `joomla-branches-tester_default` Docker network and `joomla-*` folders. | :warning: Without arguments, everything is deleted without any further question.<br />Used by `scripts/create` or for you to get rid of all the stuff. Optional arguments are Joomla instances to delete only these, e.g. `b54 c54`. |
 | [create](create.sh) | (Re-)Build all docker containers. | Optional arguments are database variant, `socket`, PHP version, `no-cache` and the Joomla instances. Prefix `b` or `c` creates an additional instance of the same major and minor version, e.g. `b54` or `c5.4.8`. |
 | [cypress](cypress.sh) | Running interactive Cypress GUI. | Mandatory argument is the Joomla instance. Optional argument is `local` to use a locally installed Cypress. |
 | [database](database.sh) | Changes database and database driver. | :warning: The overall database content is lost.<br />Mandatory argument is the database variant. Optional arguments are`socket` and Joomla instances. |
