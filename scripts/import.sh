@@ -149,7 +149,7 @@ fi
 log "jbt-${instance} – Using dbhost ${dbhost} and dbtype ${dbtype}"
 
 if [ ! -d "joomla-${instance}" ]; then
-  scripts/create.sh recreate empty "${instance}" "${database_variant}"
+  scripts/create.sh empty "${instance}" "${database_variant}"
 fi
 
 name="$(superUserName "${instance}")"

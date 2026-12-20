@@ -124,15 +124,12 @@ and you can continue to refer to it simply as `310`.
 #### Additional Instances
 
 Up to three instances of the same major and minor version can run in parallel,
-e.g. to compare a `5.4-dev` instance with an applied PR against an unchanged one,
-or to run the patch versions `5.4.6`, `5.4.7` and `5.4.8` side by side.
+e.g. to run the patch versions `5.4.6`, `5.4.7` and `5.4.8` side by side.
 The first instance is named as usual, e.g. `54`. For the second and third instance,
-prefix the version with `b` or `c`, e.g. `b54` or `c5.4.0-rc1`:
+prefix the version with `b` or `c`:
 
 ```
-scripts/create 54 b54                 # Two 5.4-dev instances
-scripts/create 5.4.6 b5.4.7 c5.4.8    # Three patch versions
-scripts/create recreate b5.4.0-rc1    # Add an instance or replace it
+scripts/create 5.4.6 b5.4.7 c5.4.8
 ```
 
 All other scripts then refer to the additional instances as `b54` and `c54`, e.g. `scripts/patchtester b54` or
@@ -286,8 +283,8 @@ you will need to download around 4 GB of data from the Internet.
   For example, using `https://github.com/Elfangor93/joomla-cms:mod_community_info`.
   In this case, exactly one version must be provided,
   and it should match the version of the given `joomla-cms` cloned repository.
-* The optional `recreate` option is used to create or recreate one or multiple Joomla web server containers
-  for the specified versions. Base containers and unnamed Joomla web server containers remain unchanged.
+* If the base containers exist, only the given instances are (re)created, all others remain.
+  To start from scratch, run `scripts/clean` first.
 * To see all options and values, use `scripts/create help`.
 
 ---
@@ -804,7 +801,7 @@ Five database and driver combinations are available:
 :fairy: The good fairy waves her magic wand and says:
   *"When in doubt, it's wiser to use `scripts/create` to ensure a clean installation.
   With a sprinkle of stardust, you can specify the desired database variant,
-  and with `recreate` option you're only installing one Joomla version, it will be done in the blink of an eye."*
+  and as only the given Joomla version is installed when the base containers exist, it will be done in the blink of an eye."*
           
 Use MariaDB with driver MySQLi for Joomla 5.4 and Joomla 6.3:
 ```
@@ -1153,7 +1150,7 @@ scripts/patch 53 database-310
 :warning: Be cautious when applying patches, as we perform a full merge, which could introduce additional changes beyond the original pull request.
           Always pay attention to the number of changed lines. If you encounter merge conflicts, you will need to resolve them or recreate the instance.
 
-While there's no way to remove a patch, you can use the `scripts/create recreate` to *go back in time* and
+While there's no way to remove a patch, you can use `scripts/create` with the instance to *go back in time* and
 restore the instance to the original state.
 
 :point_right: Alternatively, to apply `joomla-cms` patches, you can use [Joomla Patch Tester](#install-joomla-patch-tester).
@@ -1397,7 +1394,7 @@ For each given instance, the Docker container (e.g. `jbt-b54`), its entry in `do
 the database (e.g. `test_joomla_b54`) and the directories `joomla-b54` and `installation/joomla-b54` are deleted.
 The base containers and all other Joomla instances remain.
 This is also done without any further question.
-An instance can be created again at any time, e.g. with `scripts/create recreate b5.4.8`.
+An instance can be created again at any time, e.g. with `scripts/create b5.4.8`.
 
 ## Database and File System Consistency
 
@@ -1409,7 +1406,7 @@ these will need to be reinstalled or reapplied afterwards.
 The following operations will break database and file system consistency,
 as the Joomla database will be recreated:
 * `scripts/database`
-* `scripts/create` and `scripts/create recreate`
+* `scripts/create`
 * `scripts/import`
 * `scripts/test` running `Installation.cy.js` from Joomla System tests or `joomla-cypress`
 * `scripts/cypress` running `Installation.cy.js` from Joomla System tests or `joomla-cypress`
@@ -1438,13 +1435,13 @@ After that, you'll need to reinstall the Joomla Patch Tester using `scripts/patc
 1. To fully grasp the process, it's helpful to both see the diagrams and read the explanations provided.
 2. Simply try running it a second time. All scripts are designed to be run multiple times without issues.<br />
    On `scripts/create`, if you see the log message `Base installation is completed`,
-   you can use the `recreate` option if one Joomla instance fails during installation.
+   you can simply run `scripts/create` again with the version of the failed Joomla instance.
 3. One advantage of Docker and scripting: you can easily start fresh.
    As Roy from The IT Crowd says, *"Have you tried turning it off and on again?"*
    It takes just 6 minutes on a entry-level MacBook Air M3 to delete everything and
    create the 10 containers with Joomla 5.4-dev branch.
    ```
-   scripts/create 54
+   scripts/clean; scripts/create 54
    ```
 4. Check the Docker container logs to monitor activity.
    For example, the `jbt-relay` container logs will display information about receiving and delivering emails.

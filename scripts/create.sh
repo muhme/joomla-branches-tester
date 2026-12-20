@@ -3,7 +3,7 @@
 # create.sh - Create Docker containers based on Joomla Git branches.
 #   create
 #   create 51 pgsql socket
-#   create 52 53 php8.1 recreate
+#   create 52 53 php8.1
 #   create 52 https://github.com/Elfangor93/joomla-cms:mod_community_info
 #   create 54 b54 c5.4.8
 #
@@ -23,15 +23,14 @@ function help {
   local valid_versions_without_highest=("${JBT_VALID_PHP_VERSIONS[@]:0:${#JBT_VALID_PHP_VERSIONS[@]}-1}")
 
   echo "
-    create – Creates the base and creates or recreates Joomla web server Docker containers.
-             One or more optional Joomla version(s), if not specified, ${JBT_ALL_USED_BRANCHES[*]} are used
+  create – Creates the base Docker containers (if missing) and creates/recreates the given Joomla web server Docker containers.
+             One or more optional Joomla version(s), if not specified (only without base), ${JBT_ALL_USED_BRANCHES[*]} are used
                or use 'all' for: ${JBT_HIGHEST_VERSION[*]}.
                See 'scripts/versions' for all usable versions.
                Prefix a version with '${JBT_INSTANCE_SLOTS[1]}' or '${JBT_INSTANCE_SLOTS[2]}' for an additional instance of the same major and minor version,
                e.g. '54 ${JBT_INSTANCE_SLOTS[1]}54 ${JBT_INSTANCE_SLOTS[2]}5.4.8' (not available for 3.10).
              The optional database variant can be one of: $(databaseVariantsForHelp) (default is mariadbi).
              The optional 'socket' argument configures database access via Unix socket (default is TCP host).
-             The optional 'recreate' argument creates or recreates specified Joomla web server containers.
              The optional 'empty' argument skips initial Joomla clone and setup.
              The optional PHP version can be set to one of: ${valid_versions_without_highest[*]} (default is highest).
              The optional 'repository:branch' argument (default repository is https://github.com/joomla/joomla-cms).
@@ -56,7 +55,7 @@ function waitForMySQL {
 # Defaults to use MariaDB with MySQLi database driver, to use cache and PHP 8.1.
 database_variant="mariadbi"
 socket=""
-recreate=false
+base_exists=false
 empty=false
 php_version="highest"
 versionsToInstall=()
@@ -76,8 +75,9 @@ while [ $# -ge 1 ]; do
     socket="socket"
     shift # Argument is eaten as use database with socket.
   elif [ "$1" = "recreate" ]; then
-    recreate=true
-    shift # Argument is eaten as option recreate.
+    # Deprecated, creating only the given instances is now the default if the base containers exist.
+    warning "The 'recreate' option is no longer needed and will be removed, it is ignored."
+    shift # Argument is eaten as deprecated option recreate.
   elif [ "$1" = "empty" ]; then
     empty=true
     shift # Argument is eaten as option empty.
@@ -143,16 +143,53 @@ if [ -n "${git_repository}" ] && [ ${#versionsToInstall[@]} -ne 1 ]; then
   exit 1
 fi
 
-if ${recreate}; then
-  if [ ! -f docker-compose.yml ]; then
-    error "The 'recreate' option was given, but no 'docker-compose.yml' file exists. Please run 'scripts/create' first."
-    exit 1
-  fi
+# If no version was given, use all.
+versions_given=${#versionsToInstall[@]}
+if [ "${versions_given}" -eq 0 ]; then
+  versionsToInstall=("${JBT_ALL_USED_BRANCHES[@]}")
 fi
 
-# If no version was given, use all.
-if [ ${#versionsToInstall[@]} -eq 0 ]; then
-  versionsToInstall=("${JBT_ALL_USED_BRANCHES[@]}")
+if ! docker info >/dev/null 2>&1; then
+  error "Docker is not running. Please start Docker first."
+  exit 1
+fi
+
+# Do the base containers exist? Then only the given Joomla instances are created or recreated.
+existing_base_containers=()
+for container in "${JBT_BASE_CONTAINERS[@]}"; do
+  if docker container inspect "${container}" >/dev/null 2>&1; then
+    existing_base_containers+=("${container}")
+  fi
+done
+if [ -f docker-compose.yml ] && [ ${#existing_base_containers[@]} -eq ${#JBT_BASE_CONTAINERS[@]} ]; then
+  base_exists=true
+  if [ "${versions_given}" -eq 0 ]; then
+    error "Base containers exist, please give the Joomla version(s) to (re)create."
+    exit 1
+  fi
+  for container in "${JBT_BASE_CONTAINERS[@]}"; do
+    if [ "$(docker container inspect -f '{{.State.Running}}' "${container}")" != "true" ]; then
+      log "${container} – Starting stopped base Docker container"
+      docker start "${container}" || {
+        error "Failed to start base Docker container '${container}'." \
+              "Please run 'scripts/clean' to delete all instances and then 'scripts/create' again."
+        exit 1
+      }
+    fi
+  done
+  log "Base containers exist, only creating or recreating instance(s) ${versionsToInstall[*]}"
+elif [ ! -f docker-compose.yml ] && [ ${#existing_base_containers[@]} -eq 0 ]; then
+  log "No base containers exist, creating the base and instance(s) ${versionsToInstall[*]}"
+else
+  if [ -f docker-compose.yml ]; then
+    missing="base container(s) missing: $(comm -23 <(printf '%s\n' "${JBT_BASE_CONTAINERS[@]}" | sort) \
+                                                  <(printf '%s\n' "${existing_base_containers[@]}" | sort) | xargs)."
+  else
+    missing="'docker-compose.yml' is missing, but base container(s) exist: ${existing_base_containers[*]}."
+  fi
+  error "The JBT base installation is incomplete, ${missing}" \
+        "Please run 'scripts/clean' to delete all instances and then 'scripts/create' again."
+  exit 1
 fi
 
 if ${unpatched}; then
@@ -162,7 +199,7 @@ elif [ ${#patches[@]} -eq 0 ]; then
 fi
 # else: patches are already filled in the array
 
-if ! ${recreate}; then
+if ! ${base_exists}; then
 
   # Delete all docker containers and branches_* directories.
   scripts/clean.sh
@@ -195,7 +232,7 @@ fi
 # (This isn't accurate when using MariaDB or PostgreSQL, but so far it's working with the delay from MySQL.)
 waitForMySQL
 
-if ! ${recreate}; then
+if ! ${base_exists}; then
 
   # Disable MySQL binary logging to prevent waste of space
   # see https://github.com/joomla-docker/docker-joomla/issues/197
@@ -350,14 +387,14 @@ EOF"
 
   log "*********************************************************************************************************************"
   log "Base installation is completed. If there should be an issue with any of the upcoming version-dependent installations,"
-  log "the failed version-dependent installation could be repeated using 'recreate'."
+  log "the failed version-dependent installation could be repeated, e.g. with 'scripts/create 54'."
   log "*********************************************************************************************************************"
 fi
 
 for version in "${versionsToInstall[@]}"; do
   instance=$(getMajorMinor "${version}")
 
-  if [ "${recreate}" = true ]; then
+  if ${base_exists}; then
 
     # Container exists?
     if docker ps -a --format '{{.Names}}' | grep "^jbt-${instance}$" >/dev/null; then
